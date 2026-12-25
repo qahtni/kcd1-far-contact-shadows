@@ -9,6 +9,7 @@
 - No longer replaces `Engine/shadercache.pak`. A small plugin makes the game use the mod's shader instead, and searches the game's code for what it needs, so it does not depend on one exact build. The download is 0.6 MB instead of 18 MB.
 - The installers find GOG, Epic and Xbox app copies of the game, and ask for the folder if they find nothing.
 - Removing or disabling the mod no longer leaves the game without sun shadows.
+- 2026-12-25, archive updated: the installer looks for `KingdomCome.exe` in every folder of `Bin`. With several it takes the one the store starts, not a copy or backup. GOG, Steam and Epic folders with special letters are found. The mod itself is unchanged.
 
 ## 1.0.2 (2026-11-06)
 - Tents, awnings, laundry and other hanging cloth: no more dark wedges and lines on the cloth where the sun shines through it (for example inside a tent), and no dark line where a tent wall meets the floor. The sunlit side keeps its contact shadows.

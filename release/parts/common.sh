@@ -4,9 +4,11 @@ TRIM=09c8201b9b204797f93cfd2d3e477df84fa2bea4effe536b0eb405e412747b03   # the on
 LINE='"version"="native,builtin"'
 sha() { sha256sum "$1" | cut -d' ' -f1; }
 sub() { find "$1" -maxdepth 1 -type d -iname "$2" 2>/dev/null | head -n 1; }   # folder by name, any case (GOG has "bin")
-bin_dir() {  # the folder with KingdomCome.exe: Bin/Win64 (Steam, GOG), Bin/Win64MasterMasterEpicPGO (Epic)
-  local b; b=$(sub "$1" bin); [ -n "$b" ] || return 1
-  find "$b" -mindepth 2 -maxdepth 2 -type f -ipath '*/win64*/kingdomcome.exe' -printf '%h\n' 2>/dev/null | sort | head -n 1 | grep .
+bin_dir() {  # the folder in Bin that holds KingdomCome.exe (its name differs: Win64, on Epic Win64MasterMasterEpicPGO)
+  # more than one: the known names win, Epic's first (some have a copy of it named Win64); the others are backups
+  local b l; b=$(sub "$1" bin); [ -n "$b" ] || return 1
+  l=$(find "$b" -mindepth 2 -maxdepth 2 -type f -iname kingdomcome.exe -printf '%h\n' 2>/dev/null | sort); [ -n "$l" ] || return 1
+  { grep -i '/win64mastermasterepicpgo$' <<< "$l"; grep -i '/win64$' <<< "$l"; echo "$l"; } | head -n 1
 }
 is_game() { [ -n "$(sub "$1" engine)" ] && bin_dir "$1" >/dev/null; }
 steam_libs() {  # every Steam library folder, one per line
@@ -29,7 +31,7 @@ find_game() {  # candidate game folders, one per line
   for d in "$SELF/../.." "$SELF"; do is_game "$d" && { (cd "$d" && pwd -P); return; }; done
   steam_libs | while IFS= read -r lib; do d=$lib/steamapps/common/KingdomComeDeliverance; is_game "$d" && (cd "$d" && pwd -P); done
   heroic_dirs | while IFS= read -r d; do is_game "$d" && (cd "$d" && pwd -P); done
-  find "$HOME/Games" -maxdepth 7 -type f -ipath '*/bin/win64*/kingdomcome.exe' -printf '%h\n' 2>/dev/null |
+  find "$HOME/Games" -maxdepth 7 -type f -ipath '*/bin/*/kingdomcome.exe' -printf '%h\n' 2>/dev/null |
     while IFS= read -r d; do d=$(dirname "$(dirname "$d")"); is_game "$d" && (cd "$d" && pwd -P); done
 }
 pick_game() {  # sets GAME, B, BN, E, MODS from the first argument or the search

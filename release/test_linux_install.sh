@@ -34,6 +34,11 @@ run "$G/FarContactShadows-Uninstall.sh"; check "uninstall leaves the loader for 
 echo "Other stores:"
 home; G="$H/Games/Heroic/Kingdom Come Deliverance"; game "$G" bin/Win64; run "$I"; check "GOG in ~/Games, lower-case bin" '[ $RC = 0 ] && has "$G/bin/Win64" && [ ! -e "$G/Bin" ] && grep -q "WINEDLLOVERRIDES with the value" "$T/out"'
 run "$G/FarContactShadows-Uninstall.sh"; check "  and uninstall" '[ $RC = 0 ] && [ ! -e "$G/bin/Win64/version.dll" ]'
+home; G="$T/two"; rm -rf "$G"; game "$G" bin/Win64MasterMasterEpicPGO; mkdir -p "$G/bin/Win64"; cp "$G/bin/Win64MasterMasterEpicPGO/KingdomCome.exe" "$G/bin/Win64/"
+run "$I" "$G"; check "Epic with a copy named Win64: the real folder" '[ $RC = 0 ] && has "$G/bin/Win64MasterMasterEpicPGO" && [ ! -e "$G/bin/Win64/KCDFarContactShadows.asi" ]'
+home; G="$T/bak"; rm -rf "$G"; game "$G" Bin/Win64; cp -r "$G/Bin/Win64" "$G/Bin/Win64 - Copy"; cp -r "$G/Bin/Win64" "$G/Bin/A backup"
+run "$I" "$G"; check "Win64 with backups next to it" '[ $RC = 0 ] && has "$G/Bin/Win64" && [ ! -e "$G/Bin/Win64 - Copy/KCDFarContactShadows.asi" ]'
+home; G="$T/unk"; rm -rf "$G"; game "$G" Bin/SomethingNew; run "$I" "$G"; check "unknown folder name" '[ $RC = 0 ] && has "$G/Bin/SomethingNew"'
 home; G="$T/drive2/KCD"; rm -rf "$G"; game "$G" Bin/Win64MasterMasterEpicPGO; mkdir -p "$H/.config/heroic/legendaryConfig/legendary"; printf '{"Eel": {"install_path": "%s", "x": 1}}' "$G" > "$H/.config/heroic/legendaryConfig/legendary/installed.json"
 run "$I"; check "Epic in Heroic on another drive" '[ $RC = 0 ] && has "$G/Bin/Win64MasterMasterEpicPGO"'
 rm -rf "$G/Mods"; home; run "$I" "$G/Bin"; check "folder argument: the Bin folder works too" '[ $RC = 0 ] && [ -d "$G/Mods/FarContactShadows" ]'

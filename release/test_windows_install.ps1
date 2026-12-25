@@ -39,6 +39,9 @@ try {
   $g = "$T\new"; Game $g 'Bin\Win64' 1000; Run $In $g; Check 'unknown shader cache (other game version): installs, leaves it' ($RC -eq 0 -and (Size "$g\Engine\shadercache.pak") -eq 1000)
   'Dragged folders:'
   $g = "$T\epic1"; Game $g 'Bin\Win64MasterMasterEpicPGO'; Run $In $g; Check 'Epic folder name' ($RC -eq 0 -and (Test-Path "$g\Bin\Win64MasterMasterEpicPGO\$asi"))
+  $g = "$T\epic2"; Game $g 'Bin\Win64MasterMasterEpicPGO'; Game $g; Run $In $g; Check 'Epic with a copy named Win64: the real folder' ($RC -eq 0 -and (Test-Path "$g\Bin\Win64MasterMasterEpicPGO\$asi") -and -not (Test-Path "$g\Bin\Win64\$asi"))
+  $g = "$T\bak"; Game $g; Game $g 'Bin\Win64 - Copy'; Game $g 'Bin\A backup'; Run $In $g; Check 'Win64 with backups next to it' ($RC -eq 0 -and (Test-Path "$g\Bin\Win64\$asi") -and -not (Test-Path "$g\Bin\Win64 - Copy\$asi"))
+  $g = "$T\unk"; Game $g 'Bin\SomethingNew'; Run $In $g; Check 'unknown folder name' ($RC -eq 0 -and (Test-Path "$g\Bin\SomethingNew\$asi"))
   foreach ($s in 'Bin', 'Bin\Win64', 'Bin\Win64\KingdomCome.exe') { $g = "$T\d" + $s.Length; Game $g; Run $In "$g\$s"; Check "dragged $s" ($RC -eq 0 -and (Test-Path "$g\Bin\Win64\$asi")) }
   $g = "$T\Kingdom Come- Deliverance"; Game "$g\Content"; Run $In $g; Check 'Xbox folder (Content inside)' ($RC -eq 0 -and (Test-Path "$g\Content\Bin\Win64\$asi"))
   }
