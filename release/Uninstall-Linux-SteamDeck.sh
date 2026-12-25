@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# Far Contact Shadows 1.0.2 - uninstaller for Steam Deck / Linux (Proton).
+# Far Contact Shadows 1.2.0 - uninstaller for Steam Deck / Linux (Proton).
 #   bash FarContactShadows-Uninstall.sh [game folder]
 # Works from the game folder (the installer leaves a copy there as FarContactShadows-Uninstall.sh),
 # from Mods/FarContactShadows, or from the extracted archive anywhere else (it then finds the game
 # the same way the installer does).
 # What it does:
-#   1. Puts the original Engine/shadercache.pak back from Engine/shadercache.pak.original.
-#   2. Deletes the mod folder and its line in Mods/mod_order.txt
+#   1. If a 1.0 - 1.0.2 shader cache is still in place: puts the original Engine/shadercache.pak back.
+#   2. Deletes KCDFarContactShadows.asi and its log next to KingdomCome.exe.
+#   3. If no other .asi plugin is left there: deletes version.dll (only the one this mod installs) and
+#      takes the Proton prefix line and the Steam launch option out again.
+#   4. Deletes the mod folder and its line in Mods/mod_order.txt
 #      (skipped for a Vortex-installed copy: remove that one in Vortex).
-#   3. Deletes FarContactShadows-Uninstall.sh from the game folder.
+#   5. Deletes FarContactShadows-Uninstall.sh from the game folder.
 set -u
 
 if [ ! -t 1 ] && [ -z "${FCS_TERM:-}" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
@@ -16,64 +19,41 @@ if [ ! -t 1 ] && [ -z "${FCS_TERM:-}" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WA
   command -v xterm >/dev/null && FCS_TERM=1 exec xterm -hold -e bash "$0" "$@"
 fi
 
-STOCK=309c3619a2f7eea7ac31ba6df6301f42bf1d42d44b8c261afc4c6ab1b1ec8f55
-TRIM=09c8201b9b204797f93cfd2d3e477df84fa2bea4effe536b0eb405e412747b03
 die() { echo; echo "ERROR: $*"; exit 1; }
-sha() { sha256sum "$1" | cut -d' ' -f1; }
-is_game() { [ -f "$1/Bin/Win64/KingdomCome.exe" ] && [ -d "$1/Engine" ]; }
-find_game() {  # same search as the installer
-  local d r lib
-  for d in "$SELF/../.." "$SELF"; do is_game "$d" && { (cd "$d" && pwd -P); return; }; done
-  for r in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.steam/root" \
-           "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam" "$HOME/.var/app/com.valvesoftware.Steam/data/Steam"; do
-    [ -d "$r/steamapps" ] || continue
-    { echo "$r"; sed -n 's/^[[:space:]]*"path"[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$r/steamapps/libraryfolders.vdf" 2>/dev/null; } |
-      while IFS= read -r lib; do d=$lib/steamapps/common/KingdomComeDeliverance; is_game "$d" && (cd "$d" && pwd -P); done
-  done
-  find "$HOME/Games" -maxdepth 6 -type f -path '*/Bin/Win64/KingdomCome.exe' 2>/dev/null | sed 's|/Bin/Win64/KingdomCome.exe$||'
-}
+@COMMON_SH@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "Far Contact Shadows 1.0.2 - uninstall"
-if [ $# -ge 1 ]; then
-  is_game "$1" || die "No Kingdom Come: Deliverance in $1 (it needs Bin/Win64/KingdomCome.exe)."
-  GAME=$(cd "$1" && pwd -P)
-else
-  mapfile -t found < <(find_game | awk '!seen[$0]++')
-  if [ ${#found[@]} -eq 0 ]; then
-    die "Kingdom Come: Deliverance not found. Run it with the game folder:
-  bash FarContactShadows-Uninstall.sh \"/path/to/KingdomComeDeliverance\""
-  elif [ ${#found[@]} -eq 1 ]; then
-    GAME=${found[0]}
-  else
-    echo "Found more than one copy of the game:"; for i in "${!found[@]}"; do echo "  $((i + 1))) ${found[$i]}"; done
-    [ -t 0 ] || die "Run it again with the game folder as the first argument."
-    read -r -p "Uninstall from which one? Number: " n
-    [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] && [ "$n" -le ${#found[@]} ] || die "No such number."
-    GAME=${found[$((n - 1))]}
-  fi
-fi
-echo "Game folder: $GAME"
-E=$GAME/Engine
-MODS=$(find "$GAME" -maxdepth 1 -type d -iname mods | head -n 1); [ -n "$MODS" ] || MODS=$GAME/Mods
-pgrep -f 'KingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
+echo "Far Contact Shadows 1.2.0 - uninstall"
+pick_game "$@"
+pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
 
-echo "Checking files..."
+# 1. Shader cache of 1.0 - 1.0.2 (first: without the mod, that cache means no sun shadows)
 cur=$( [ -f "$E/shadercache.pak" ] && sha "$E/shadercache.pak" )
-if [ "$cur" = "$STOCK" ]; then
-  echo "Shader cache: already the original."
-  [ -f "$E/shadercache.pak.original" ] && [ "$(sha "$E/shadercache.pak.original")" = "$STOCK" ] &&
-    rm -f "$E/shadercache.pak.original" && echo "Removed the spare backup Engine/shadercache.pak.original."
-elif [ -f "$E/shadercache.pak.original" ] && [ "$(sha "$E/shadercache.pak.original")" = "$STOCK" ]; then
-  [ -z "$cur" ] || [ "$cur" = "$TRIM" ] || echo "Note: Engine/shadercache.pak was changed by something else; replacing it with the original anyway."
+orig=$( [ -f "$E/shadercache.pak.original" ] && sha "$E/shadercache.pak.original" )
+if [ -z "$cur" ] || [ "$cur" = "$TRIM" ]; then
+  [ "$orig" = "$STOCK" ] || die "Engine/shadercache.pak is missing or is the one from an older version of this mod, and the backup
+shadercache.pak.original is not there. Get the original back first: Steam, right-click the game > Properties > Installed Files >
+Verify integrity of game files (Heroic: Verify and Repair). Then run this again."
   mv -f "$E/shadercache.pak.original" "$E/shadercache.pak" || die "Could not restore Engine/shadercache.pak."
   echo "Shader cache: original restored."
-else
-  die "The backup Engine/shadercache.pak.original is missing or changed.
-Get the original back with Steam: right-click the game > Properties > Installed Files > Verify integrity of game files.
-Until then the game has no sun shadows."
+elif [ "$cur" = "$STOCK" ] && [ "$orig" = "$STOCK" ]; then
+  rm -f "$E/shadercache.pak.original" && echo "Shader cache: already the original. Removed the spare backup Engine/shadercache.pak.original."
 fi
 
+# 2. The plugin and its loader
+rm -f "$B/KCDFarContactShadows.asi" "$B/KCDFarContactShadows.log" "$B/KCDFarContactShadows.ini" && echo "Plugin: $BN/KCDFarContactShadows.asi removed."
+LOADER_GONE=0
+if [ ! -e "$B/version.dll" ]; then
+  echo "Loader: no version.dll there."; LOADER_GONE=1
+elif [ "$(sha "$B/version.dll")" != "$UAL_SHA" ]; then
+  echo "Loader: $BN/version.dll is not the file this mod installs. Left alone."
+elif [ -n "$(find "$B" "$B/scripts" "$B/plugins" -maxdepth 1 -iname '*.asi' 2>/dev/null | head -n 1)" ]; then
+  echo "Loader: another .asi plugin is still in $BN. version.dll left in place for it."
+else
+  rm -f "$B/version.dll" "$B/Ultimate-ASI-Loader-LICENSE.txt" && echo "Loader: $BN/version.dll removed."; LOADER_GONE=1
+fi
+
+# 3. The mod folder
 MO=$(find "$MODS" -maxdepth 1 -iname mod_order.txt 2>/dev/null | head -n 1)
 for pak in "$MODS"/*/Data/FarContactShadows.pak; do
   [ -f "$pak" ] || continue
@@ -88,6 +68,34 @@ for pak in "$MODS"/*/Data/FarContactShadows.pak; do
   fi
   rm -rf -- "$D" && echo "Deleted Mods/$N."
 done
+
+# 4. Proton prefix line and launch option
+if [ $LOADER_GONE = 1 ] && is_steam_game; then
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    LC_ALL=C grep -qxF "$LINE" "$r" || continue
+    wait_prefix "$(dirname "$r")"
+    cp -p "$r" "$r.fcs-backup" || die "Could not back up $r."
+    LC_ALL=C awk -v line="$LINE" '
+      /^\[Software\\\\Wine\\\\DllOverrides\]/ {f=1}
+      f && /^$/ {f=0}
+      f && $0 == line {next}
+      {print}' "$r.fcs-backup" > "$r.fcs-tmp" && mv -f "$r.fcs-tmp" "$r" || die "Could not edit $r (backup: $r.fcs-backup)."
+    echo "Proton prefix: override removed (backup: user.reg.fcs-backup)."
+  done < <(prefixes)
+  mapfile -t cfgs < <(user_configs)
+  if [ ${#cfgs[@]} -gt 0 ] && command -v python3 >/dev/null && { lo_py check "${cfgs[@]}"; [ $? = 3 ]; }; then
+    echo "Steam launch option: not set, nothing to remove."
+  elif [ ${#cfgs[@]} -gt 0 ]; then
+    if ! command -v python3 >/dev/null || ! wait_steam_closed; then
+      echo "Steam launch option: not changed. Remove WINEDLLOVERRIDES=\"version=n,b\" from the game's launch options"
+      echo "yourself (Properties > General > Launch Options). Left in place it does nothing without the loader."
+    else
+      echo "Steam launch option:"
+      lo_py remove "${cfgs[@]}"
+    fi
+  fi
+fi
 
 rm -f "$GAME/FarContactShadows-Uninstall.sh"
 echo

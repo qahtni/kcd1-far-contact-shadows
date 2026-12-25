@@ -20,7 +20,7 @@ The only related cvar is `r_ShadowsScreenSpace` (0 off, 1 sun, 2 all lights). No
 Everything happens in `ShadowMaskGen.cfx`; the shared `ShadowCommon.cfi` (included by 17 shaders) is not touched.
 
 - **A new local function, `CalculateFarSSShadow`,** modelled on Crysis Remastered's screen-space shadows:
-  - ray length = 6 % of view depth, never shorter than the stock 3.4 cm, 24 steps;
+  - ray length = 6 % of view depth, never shorter than the stock 3.4 cm, 24 steps (12 for Performance);
   - rays that project long on screen are shortened (the Crysis screen-length scale);
   - depth bias = 0.2 % of depth, at least the stock 1 cm;
   - blocker thickness grows with depth, at least the stock 3 cm;
@@ -30,13 +30,27 @@ Everything happens in `ShadowMaskGen.cfx`; the shared `ShadowCommon.cfi` (includ
 - **Grass and foliage receive contact shadows.** Stock skips surfaces with the transmittance lighting model (grass, leaves, tents).
 - **Foliage blockers are thin.** Treating a grass blade as a blocker as thick as a wall draws dark columns on the ground. Foliage blockers use separate thickness and strength: 3/4 thickness at 80 % strength when the shadow falls on ground, rock or wood, and 1/2 thickness at 100 % when it falls on foliage. No G-buffer value tells grass from tree leaves, so the receiving surface is the switch.
 
-## Why the shader cache has to be replaced
+## Why it needs a plugin
 
-The game compiles shader source at runtime, but only for shaders missing from its caches. `Engine/shadercache.pak` holds precompiled stock versions of the two sun shadow shaders (`shadowmaskgen@deferredshadowps.fxcb` and `@deferredshadowvs.fxcb`), and the game keeps drawing those even when a mod pak supplies new source.
+The game compiles shader source at runtime, but only for shaders missing from its caches. `Engine/shadercache.pak` holds precompiled stock versions of the two sun shadow shaders (`shadowmaskgen@deferredshadowps.fxcb` and `@deferredshadowvs.fxcb`), and the game keeps drawing those even when a mod pak supplies new source. Two things happen at start:
 
-Shader cache data in the Mods folder is ignored: both header-only stub caches and a `lookupdata.bin` without the two entries were tried, and the game still used the stock shaders. What works is a copy of `shadercache.pak` without those two entries (`src/filter_pak.py`): the game finds no precompiled version, compiles the mod's source once, and stores it in the user shader cache.
+1. After about 2 s the game loads every shader in `shadercache.pak` in advance, before it opens the paks in the Mods folder.
+2. After about 6 s it looks up the sun shadow shader, sees that the source has changed, and turns to the user shader cache. The stock shader from step 1 is already on the graphics card and wins.
 
-The catch: with the trimmed cache and the mod **not** loaded, the stock sun shadow pixel shader does not compile at runtime, so there are no sun shadows at all. That is why uninstalling must restore the original cache.
+`KCDFarContactShadows.asi` (`src/kcd_farcontact.c`) hooks the function that opens a shader cache file, `CResFile::mrOpen`, and answers "not there" for those two files. In step 1 it always does. In step 2 it first reads the shader source the game would compile, and refuses the stock file only if that source is this mod's. So with the mod's pak missing or disabled, the game uses its stock shaders and has its normal sun shadows. The game compiles the mod's source once and keeps the result in the user shader cache.
+
+The plugin holds no addresses. It finds each function through a text that only that function uses, then checks the code around it. If anything does not match exactly once, it changes nothing and writes the reason to `KCDFarContactShadows.log`.
+
+Versions 1.0 - 1.0.2 had no plugin and replaced `shadercache.pak` with a copy without the two entries. That worked, but only with that exact file, and with the mod removed and the trimmed cache left behind there were no sun shadows at all.
+
+## 1.2.0: settings that apply at once
+
+- **From the plugin to the shader.** The sun shadow pass reads its constants from the renderer's array `PB_TempData`, and uses the entries 0, 6, 10, 11, 12, 14 and 15. The plugin hooks that pass (`FX_DeferredShadowPass`, one call per cascade), writes entries 7 and 8 before it and puts the old values back after it: a marker, mode, length, strength, thickness, foliage, softness and edge fade. Without the marker (plugin missing, or the pass not found in another game version) the shader uses Quality with default settings. The array's place is read from the caller, which stores the three view vectors in entries 10 to 12.
+- **The row in the graphics settings.** The page `MM_AdvancedGraphics.xml` is a flow graph. The plugin adds the row's nodes to its text in memory when the game loads it, wired like the page's own rows to a console variable, `r_FarContactShadows`. It hooks the loader in the function table of `CXmlUtils`, behind the system object's functions that the DLSS mod uses, so both mods' rows appear in either start order.
+- **Off** runs the stock contact shadow function (as float maths, for Proton). At the Low shadow setting (`r_ShadowsScreenSpace 0`) the plugin sends Off, and the game does not ask for contact shadows there, so there are none.
+- **Less work per pixel.** The ray reads the G-buffer only where its depth test hits, and stops once no later step can add shadow. Pixels already in shadow, turned away from the sun, or outside the cascade get no ray. The shadows are the same as before.
+- **Softer end.** A blocker counts less the farther along the ray it is: `1 - softness * t^2`, with t from 0 at the surface to 1 at the ray's end.
+- **Screen edges.** Blockers in the outer 5 % of the screen height fade out, so a shadow no longer pops when its blocker leaves the picture.
 
 ## Proton / Steam Deck
 
@@ -78,7 +92,5 @@ Trade-off: cloth folds cast no contact shadows on either side. Poles, people and
 
 ## Known side effects
 
-- `r_ShadowsScreenSpace 0` no longer turns sun contact shadows off; the mod's code does not check it.
-- At the Low shadow setting the game reuses the Medium shader variants and sets `r_ShadowsScreenSpace 0`, so with the mod contact shadows stay on at Low.
 - The grass along the Vranik palisade and a few small forest roots share a Cuman tent's material values, so the mod treats them as cloth: they cast no contact shadows and get none where the sun shines through them.
 - If a game update changes `ShadowMaskGen.cfx`, the mod's copy hides the new version. `build.sh` reports when the stock file differs from 1.9.8.

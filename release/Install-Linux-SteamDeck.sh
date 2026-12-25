@@ -1,17 +1,25 @@
 #!/usr/bin/env bash
-# Far Contact Shadows 1.0.2 - installer for Steam Deck / Linux (Proton).
+# Far Contact Shadows 1.2.0 - installer for Steam Deck / Linux (Proton).
 #   bash Install-Linux-SteamDeck.sh [game folder]
 # Run it from the extracted archive, wherever that is (Downloads, Mods/FarContactShadows, ...).
 # It finds the game itself: in the folder around it (Mods/<mod>), else in every Steam library
-# (native and Flatpak Steam, SD cards and other drives Steam knows about), else in ~/Games
-# (Heroic, Lutris). A game folder given as the first argument wins over all of that.
+# (native and Flatpak Steam, SD cards and other drives Steam knows about), else in Heroic (GOG, Epic)
+# and ~/Games. A game folder given as the first argument wins over all of that.
 # What it does (nothing else):
-#   1. Checks the game is closed and Engine/shadercache.pak is the original KCD 1.9.8 file.
+#   1. Checks the game is closed.
 #   2. Copies the mod to Mods/FarContactShadows (unless it is already there, e.g. from Vortex).
 #   3. Adds the mod to Mods/mod_order.txt if that file exists and does not list it yet.
-#   4. Renames Engine/shadercache.pak to Engine/shadercache.pak.original (your backup)
-#      and copies install/shadercache_fcs.pak to Engine/shadercache.pak.
-#   5. Copies the uninstaller to the game folder as FarContactShadows-Uninstall.sh.
+#   4. Copies install/KCDFarContactShadows.asi (the plugin) and install/version.dll (Ultimate ASI Loader)
+#      next to KingdomCome.exe. A different version.dll that is already there is left alone.
+#   5. Updating from 1.0, 1.0.1 or 1.0.2: puts the original Engine/shadercache.pak back
+#      (those versions replaced it, this one does not).
+#   6. Steam: adds the line "version"="native,builtin" to the game's Proton prefix (DLL overrides in
+#      user.reg, backup kept), so Proton loads version.dll from the game folder, and puts
+#      WINEDLLOVERRIDES="version=n,b" in front of the game's launch options (the same setting, kept
+#      even if the prefix is reset). Steam has to be closed for the launch option: it rewrites its
+#      settings file when it exits. If Steam is running, the installer asks you to close it, or tells
+#      you what to type in yourself. Backup kept.
+#   7. Copies the uninstaller to the game folder as FarContactShadows-Uninstall.sh.
 set -u
 
 # Started by double-click (no terminal): reopen in a terminal so the messages stay readable.
@@ -20,62 +28,18 @@ if [ ! -t 1 ] && [ -z "${FCS_TERM:-}" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WA
   command -v xterm >/dev/null && FCS_TERM=1 exec xterm -hold -e bash "$0" "$@"
 fi
 
-STOCK=309c3619a2f7eea7ac31ba6df6301f42bf1d42d44b8c261afc4c6ab1b1ec8f55  # KCD 1.9.8 Engine/shadercache.pak
-TRIM=09c8201b9b204797f93cfd2d3e477df84fa2bea4effe536b0eb405e412747b03   # install/shadercache_fcs.pak
+ASI_SHA=@ASI_SHA@   # install/KCDFarContactShadows.asi
 die() { echo; echo "ERROR: $*"; echo "Nothing more was changed."; exit 1; }
-sha() { sha256sum "$1" | cut -d' ' -f1; }
-is_game() { [ -f "$1/Bin/Win64/KingdomCome.exe" ] && [ -d "$1/Engine" ]; }
-find_game() {  # candidate game folders, one per line
-  local d r lib
-  for d in "$SELF/../.." "$SELF"; do is_game "$d" && { (cd "$d" && pwd -P); return; }; done
-  for r in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.steam/root" \
-           "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam" "$HOME/.var/app/com.valvesoftware.Steam/data/Steam"; do
-    [ -d "$r/steamapps" ] || continue
-    { echo "$r"; sed -n 's/^[[:space:]]*"path"[[:space:]]*"\(.*\)"[[:space:]]*$/\1/p' "$r/steamapps/libraryfolders.vdf" 2>/dev/null; } |
-      while IFS= read -r lib; do d=$lib/steamapps/common/KingdomComeDeliverance; is_game "$d" && (cd "$d" && pwd -P); done
-  done
-  find "$HOME/Games" -maxdepth 6 -type f -path '*/Bin/Win64/KingdomCome.exe' 2>/dev/null | sed 's|/Bin/Win64/KingdomCome.exe$||'
-}
+@COMMON_SH@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "Far Contact Shadows 1.0.2 - install"
-if [ $# -ge 1 ]; then
-  is_game "$1" || die "No Kingdom Come: Deliverance in $1 (it needs Bin/Win64/KingdomCome.exe)."
-  GAME=$(cd "$1" && pwd -P)
-else
-  mapfile -t found < <(find_game | awk '!seen[$0]++')
-  if [ ${#found[@]} -eq 0 ]; then
-    die "Kingdom Come: Deliverance not found. Run it with the game folder:
-  bash Install-Linux-SteamDeck.sh \"/path/to/KingdomComeDeliverance\""
-  elif [ ${#found[@]} -eq 1 ]; then
-    GAME=${found[0]}
-  else
-    echo "Found more than one copy of the game:"; for i in "${!found[@]}"; do echo "  $((i + 1))) ${found[$i]}"; done
-    [ -t 0 ] || die "Run it again with the game folder as the first argument."
-    read -r -p "Install into which one? Number: " n
-    [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] && [ "$n" -le ${#found[@]} ] || die "No such number."
-    GAME=${found[$((n - 1))]}
-  fi
-fi
-echo "Game folder: $GAME"
+echo "Far Contact Shadows 1.2.0 - install"
+pick_game "$@"
 [ "$SELF" != "$GAME" ] || die "Extract the archive into a folder of its own (for example Downloads), not into the game folder itself."
-E=$GAME/Engine
-MODS=$(find "$GAME" -maxdepth 1 -type d -iname mods | head -n 1); [ -n "$MODS" ] || MODS=$GAME/Mods
-[ -f "$E/shadercache.pak" ] || die "Engine/shadercache.pak is missing. Verify the game files in Steam first."
-pgrep -f 'KingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
-[ -f "$SELF/Data/FarContactShadows.pak" ] || die "Data/FarContactShadows.pak is missing from $SELF."
-NEW=$SELF/install/shadercache_fcs.pak
-[ -f "$NEW" ] || die "install/shadercache_fcs.pak is missing from $SELF."
-
-echo "Checking files..."
-[ "$(sha "$NEW")" = "$TRIM" ] || die "install/shadercache_fcs.pak is damaged. Download the mod again."
-cur=$(sha "$E/shadercache.pak")
-if [ "$cur" = "$STOCK" ] && [ -e "$E/shadercache.pak.original" ] && [ "$(sha "$E/shadercache.pak.original")" != "$STOCK" ]; then
-  die "Engine/shadercache.pak.original exists but is not the original file. Move it somewhere else, then run this again."
-fi
-[ "$cur" = "$STOCK" ] || [ "$cur" = "$TRIM" ] ||
-  die "Engine/shadercache.pak is not the original KCD 1.9.8 file (another mod changed it, or a different game version).
-Restore it with Steam: right-click the game > Properties > Installed Files > Verify integrity of game files, then run this again."
+pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
+for f in Data/FarContactShadows.pak install/KCDFarContactShadows.asi install/version.dll; do [ -f "$SELF/$f" ] || die "$f is missing from $SELF."; done
+[ "$(sha "$SELF/install/KCDFarContactShadows.asi")" = "$ASI_SHA" ] || die "install/KCDFarContactShadows.asi is damaged. Download the mod again."
+[ "$(sha "$SELF/install/version.dll")" = "$UAL_SHA" ] || die "install/version.dll is damaged. Download the mod again."
 
 # 1. Mod files
 if [ -d "$MODS" ] && [ "$(cd "$SELF/.." && pwd -P)" = "$(cd "$MODS" && pwd -P)" ]; then
@@ -106,28 +70,89 @@ else
   echo "mod_order.txt: added $NAME."
 fi
 
-# 3. Shader cache (last, so it never runs without the mod in place)
-if [ "$cur" = "$TRIM" ]; then
-  echo "Shader cache: already installed."
+# 3. The plugin and its loader
+cp -f "$SELF/install/KCDFarContactShadows.asi" "$B/" || die "Could not copy the plugin to $B."
+rm -f "$B/KCDFarContactShadows.log"
+echo "Plugin: $BN/KCDFarContactShadows.asi copied."
+if [ -e "$B/version.dll" ] && [ "$(sha "$B/version.dll")" != "$UAL_SHA" ]; then
+  echo "Loader: $BN/version.dll is already there and is a different file. Left alone."
+  echo "        If it is an ASI loader, the mod loads through it. Check $BN/KCDFarContactShadows.log after a start."
 else
-  if [ -e "$E/shadercache.pak.original" ]; then
-    echo "Backup: Engine/shadercache.pak.original already there."
+  cp -f "$SELF/install/version.dll" "$B/version.dll" || die "Could not copy version.dll to $B."
+  cp -f "$SELF/install/Ultimate-ASI-Loader-LICENSE.txt" "$B/" 2>/dev/null
+  echo "Loader: $BN/version.dll copied (Ultimate ASI Loader)."
+fi
+
+# 4. Update from 1.0 - 1.0.2: the original shader cache goes back
+if [ -f "$E/shadercache.pak.original" ] && { [ ! -e "$E/shadercache.pak" ] || [ "$(sha "$E/shadercache.pak")" = "$TRIM" ]; }; then
+  if [ "$(sha "$E/shadercache.pak.original")" = "$STOCK" ]; then
+    mv -f "$E/shadercache.pak.original" "$E/shadercache.pak" || die "Could not put Engine/shadercache.pak.original back as shadercache.pak."
+    echo "Shader cache: the original Engine/shadercache.pak is back (older versions of this mod replaced it)."
   else
-    mv "$E/shadercache.pak" "$E/shadercache.pak.original" || die "Could not rename Engine/shadercache.pak."
-    echo "Backup: Engine/shadercache.pak -> Engine/shadercache.pak.original"
+    echo "Shader cache: Engine/shadercache.pak.original is not the original file. Left alone; the mod works with the current one."
   fi
-  if ! { cp "$NEW" "$E/shadercache.pak.fcs-tmp" && mv -f "$E/shadercache.pak.fcs-tmp" "$E/shadercache.pak"; }; then
-    rm -f "$E/shadercache.pak.fcs-tmp"
-    [ -e "$E/shadercache.pak" ] || mv "$E/shadercache.pak.original" "$E/shadercache.pak"
-    die "Copying the shader cache failed (disk full?). The original file is back in place."
+elif [ -f "$E/shadercache.pak" ] && [ "$(stat -Lc %s "$E/shadercache.pak")" = 226262161 ] && [ "$(sha "$E/shadercache.pak")" = "$TRIM" ]; then
+  echo "Shader cache: still the one from an older version of this mod, and its backup is gone. The mod works with it."
+  echo "        Before you remove the mod, get the original back: Steam, Verify integrity of game files."
+fi
+
+# 5. Proton: let it load version.dll from the game folder (Wine prefers its own copy otherwise)
+PFX=0; LO=0
+if is_steam_game; then
+  PFXSEEN=0
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    PFXSEEN=1; wait_prefix "$(dirname "$r")"
+    if LC_ALL=C grep -qxF "$LINE" "$r"; then
+      echo "Proton prefix: override already set."; PFX=1; continue
+    fi
+    if LC_ALL=C awk '/^\[Software\\\\Wine\\\\DllOverrides\]/ {f=1; next} f && /^$/ {f=0} f && /^"\*?version"=/ {found=1} END {exit !found}' "$r"; then
+      echo "Proton prefix: a different setting for version.dll is already there. Left alone: $r"; continue
+    fi
+    LC_ALL=C grep -q '^\[Software\\\\Wine\\\\DllOverrides\]' "$r" || { echo "Proton prefix: no DLL override list in $r. Left alone."; continue; }
+    cp -p "$r" "$r.fcs-backup" || die "Could not back up $r."
+    LC_ALL=C awk -v line="$LINE" '
+      /^\[Software\\\\Wine\\\\DllOverrides\]/ {f=1}
+      f && /^$/ {print line; f=0}
+      {print}
+      END {if (f) print line}' "$r.fcs-backup" > "$r.fcs-tmp" && mv -f "$r.fcs-tmp" "$r" ||
+      die "Could not edit $r (backup: $r.fcs-backup)."
+    echo "Proton prefix: override added (backup: user.reg.fcs-backup)."; PFX=1
+  done < <(prefixes)
+  [ $PFXSEEN = 1 ] || echo "Proton prefix: none found for this game yet (it appears after the first start)."
+
+  mapfile -t cfgs < <(user_configs)
+  if [ ${#cfgs[@]} -eq 0 ]; then
+    echo "Steam launch option: no Steam user settings found."
+  elif ! command -v python3 >/dev/null; then
+    echo "Steam launch option: python3 is missing, so it can't be added automatically."
+  elif lo_py check "${cfgs[@]}"; then
+    echo "Steam launch option: already set."; LO=1
+  elif wait_steam_closed; then
+    echo "Steam launch option:"
+    lo_py add "${cfgs[@]}" && LO=1
   fi
-  [ "$(sha "$E/shadercache.pak")" = "$TRIM" ] || die "The copied Engine/shadercache.pak does not match. Run the uninstaller, then try again."
-  echo "Shader cache: installed."
+fi
+if [ $LO = 0 ]; then
+  SUG=
+  is_steam_game && [ ${#cfgs[@]} -gt 0 ] && command -v python3 >/dev/null && SUG=$(lo_py suggest "${cfgs[0]}" 2>/dev/null)
+  [ -n "$SUG" ] || SUG='WINEDLLOVERRIDES="version=n,b" %command%'
+  echo
+  if [ $PFX = 1 ]; then
+    echo "Steam launch option: not added. The mod still loads through the Proton prefix setting."
+    echo "To add the launch option as well (it survives a reset of the prefix), close Steam and run this"
+    echo "again, or add it yourself:"
+  elif is_steam_game; then
+    echo "IMPORTANT: the mod will not load yet. Close Steam and run this again, or add the launch option yourself:"
+  else
+    echo "IMPORTANT: one step left, the mod does not load without it."
+  fi
+  is_steam_game && echo "  Steam: right-click Kingdom Come: Deliverance > Properties > General > Launch Options, and set it to:" && echo "    $SUG"
+  echo "  Heroic/Lutris: in the game's settings add the environment variable WINEDLLOVERRIDES with the value version=n,b"
 fi
 
 cp -f "$SELF/Uninstall-Linux-SteamDeck.sh" "$GAME/FarContactShadows-Uninstall.sh" &&
   echo "Uninstaller copied to the game folder: FarContactShadows-Uninstall.sh"
 echo
 echo "Done. Start the game; the first start builds the new shadow shader once."
-echo "To remove the mod, run FarContactShadows-Uninstall.sh in the game folder FIRST."
-echo "(Without the original shader cache back, the game has no sun shadows.)"
+echo "To check: $BN/KCDFarContactShadows.log then says \"stock shader refused\". No such file = the loader did not start (README.txt)."

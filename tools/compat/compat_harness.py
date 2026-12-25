@@ -43,8 +43,11 @@ else:  # release 1.0 source: stock helpers exactly as the engine emitted them (f
     parts = [d[d.index('float GetLinearDepth('):d.index('struct fragInShadowDeferred')], fin,
              func(mod, 'half CalcShadow(')]
 for head in ('float4 CalcHomogeneousPos(', 'float4 CalcHomogeneousBlendPos(', 'float BlendVP(',
-             'float4 CalcShadowSpace(', 'void CalculateFarSSShadow(', '[earlydepthstencil]'):
-    parts.append(func(mod, head))
+             'float4 CalcShadowSpace(', 'void CalculateFarSSShadow(', 'void FcsStockSSShadow(', '[earlydepthstencil]'):
+    if head in mod or 'Stock' not in head:
+        parts.append(func(mod, head))
+if 'vFcsLiveA' in mod:  # 1.2: the two live setting vectors (PB_TempData in the engine)
+    decl += 'cbuffer FcsLive { float4 vFcsLiveA; float4 vFcsLiveB; };\n'
 decl += ''.join(x for x in samplers if x not in ''.join(parts))  # 1.0 mode: the dump block declares sRotSampler itself
 
 defines = '''#define LIGHTINGMODEL_STANDARD 0

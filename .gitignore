@@ -17,3 +17,6 @@ __pycache__/
 *.cfi
 *.fxcb
 *.hlsl
+
+# compiled plugin
+/src/out/
