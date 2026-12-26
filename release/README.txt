@@ -1,22 +1,23 @@
-FAR CONTACT SHADOWS 1.2.0
+FAR CONTACT SHADOWS 2.0
 Expanded Screen Space Shadows
 Kingdom Come: Deliverance (1.9.8)
 Author: mrtaxerman
 
 The game's sun screen-space shadows (contact shadows) only run in the
-nearest sun shadow cascade and fade out after about 3 m. This mod runs them
-in every sun shadow cascade, so they reach as far as the sun shadows do
-(about 250 m at the highest shadow setting), and lets grass and foliage
-receive them. Shadows cast by foliage use separate thickness and strength
-on foliage and on other surfaces.
+nearest sun shadow cascade and fade out after about 3 m. This mod draws them
+over the whole view, from the grass at your feet to the forest on the horizon,
+with the method Bend Studio made for Days Gone. Grass and foliage cast and
+receive them.
 
 FILES IN THIS ARCHIVE
 - mod.manifest, Data\FarContactShadows.pak: the mod (modified ShadowMaskGen
   shader).
-- install\KCDFarContactShadows.asi: the plugin. It keeps the game from using
-  its two precompiled sun shadow shaders, so the game builds the modded one.
+- install\KCDFarContactShadows.asi: the plugin. It draws the contact shadows,
+  and keeps the game from using its two precompiled sun shadow shaders, so the
+  game builds the modded one.
 - install\version.dll: Ultimate ASI Loader 10.0.2 by ThirteenAG (MIT
   license, included). It loads the plugin.
+- install\Bend-Studio-SSS-LICENSE.txt: license of the shadow method.
 - Install-Windows.bat, Uninstall-Windows.bat
 - Install-Linux-SteamDeck.sh, Uninstall-Linux-SteamDeck.sh
   Plain text: open them in a text editor to see exactly what they do.
@@ -52,9 +53,9 @@ Needs Proton 9.0 or newer (Steam's default Proton is fine). With Proton 8 or
 older the game can't build the new shadow shader and shows no sun shadows.
 To check: right-click the game > Properties > Compatibility.
 
-UPDATING FROM 1.0, 1.0.1 OR 1.0.2
-Run the new installer. It also puts the original Engine\shadercache.pak back,
-which those versions replaced.
+UPDATING
+Run the new installer. Coming from 1.0, 1.0.1 or 1.0.2 it also puts the
+original Engine\shadercache.pak back, which those versions replaced.
 
 INSTALL BY HAND (NO SCRIPT)
 To open the game folder: in Steam, right-click Kingdom Come: Deliverance >
@@ -70,16 +71,20 @@ SETTINGS
 In the game: Settings > Advanced Graphics Settings > Contact Shadows (below
 Shadows): Off, Performance or Quality. It applies at once.
 - Off: the game's own contact shadows (about 3 m).
-- Performance: up to 100 m, about half the cost of Quality.
-- Quality: as far as the sun shadows reach.
-More in KCDFarContactShadows.ini next to KingdomCome.exe (made at the first
-start): length, strength, thickness, foliage, softness and edge fade. You can
-edit it while the game runs. Delete it to get the defaults back.
+- Performance: shadows up to 60 pixels long.
+- Quality: shadows up to 124 pixels long.
+Strength and thickness are in KCDFarContactShadows.ini next to KingdomCome.exe
+(made at the first start). You can edit it while the game runs. Delete it to get
+the defaults back. Length, Foliage, Softness and EdgeFade from 1.2.0 have no
+effect any more.
 
 DOES IT WORK?
 The first start after installing builds the new shadow shader once. Then open
 KCDFarContactShadows.log next to KingdomCome.exe:
-- "stock shader refused": the mod is active.
+- "stock shader refused" and, once you are in the game, "Bend: ready": the mod
+  is active.
+- "using the shader's ray": the new method is not possible there, the shadows of
+  version 1.2 are used instead. Please post the log on the mod page.
 - "this build of the game is not supported": the plugin did not find what it
   needs. Nothing was changed. Please post the log on the mod page.
 - No such file: the loader did not start. Windows: run the installer again.
@@ -103,9 +108,17 @@ GOOD TO KNOW
 - Does not work together with other mods that replace ShadowMaskGen.cfx.
 - At the Low shadow setting the game turns contact shadows off, also with this
   mod.
-- Reach depends on the shadow quality setting.
 
 CHANGES
+2.0
+- New shadow method, by Bend Studio (Days Gone). It checks every pixel on the
+  way to the sun: finer and more complete shadows, no gaps.
+- Contact shadows cover the whole view instead of ending with the sun shadows
+  at about 250 m. They fade out between 2.5 and 4 km.
+- Thin things such as ropes, sticks and wires no longer cast shadows as if they
+  were thick. Shadows of single grass blades and leaves are softened.
+- Fixed: the thickness setting had no effect in 1.2.0.
+- Settings file: strength and thickness. The other four went with the old method.
 1.2.0
 - New row "Contact Shadows" in the advanced graphics settings: Off,
   Performance or Quality. It applies at once.

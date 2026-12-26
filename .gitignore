@@ -17,6 +17,7 @@ __pycache__/
 *.cfi
 *.fxcb
 *.hlsl
+!/src/bend/*.hlsl
 
 # compiled plugin
 /src/out/

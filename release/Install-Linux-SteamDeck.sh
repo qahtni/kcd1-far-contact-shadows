@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Far Contact Shadows 1.2.0 - installer for Steam Deck / Linux (Proton).
+# Far Contact Shadows 2.0 - installer for Steam Deck / Linux (Proton).
 #   bash Install-Linux-SteamDeck.sh [game folder]
 # Run it from the extracted archive, wherever that is (Downloads, Mods/FarContactShadows, ...).
 # It finds the game itself: in the folder around it (Mods/<mod>), else in every Steam library
@@ -33,7 +33,7 @@ die() { echo; echo "ERROR: $*"; echo "Nothing more was changed."; exit 1; }
 @COMMON_SH@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "Far Contact Shadows 1.2.0 - install"
+echo "Far Contact Shadows 2.0 - install"
 pick_game "$@"
 [ "$SELF" != "$GAME" ] || die "Extract the archive into a folder of its own (for example Downloads), not into the game folder itself."
 pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."

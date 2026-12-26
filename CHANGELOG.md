@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0 (2026-12-26)
+- The contact shadows are now drawn with Bend Studio's method from Days Gone (Apache 2.0). It checks every pixel on the way to the sun instead of 12 or 24 points: finer and more complete shadows, no gaps.
+- They cover the whole view instead of ending with the last sun shadow cascade at about 250 m, and fade out between 2.5 and 4 km.
+- Thin blockers (ropes, sticks, wires) count as thin, so they no longer cast shadows as if they were thick. Shadows of single grass blades and leaves are softened by averaging, which replaces the fixed 80 % strength of the old method. The rules for tents and other hanging cloth are kept.
+- Quality: shadows up to 124 pixels long. Performance: up to 60 pixels. Cost over Off at 4K (DLAA, RX 9070 XT), three places: Quality 0.50 to 0.80 ms per frame, Performance 0.34 to 0.53 ms.
+- Fixed: `Thickness` never reached the shader in 1.2.0, because the game overwrites that constant.
+- `KCDFarContactShadows.ini` has strength and thickness. Length, foliage, softness and edge fade went with the old method.
+- If the plugin can't use the new method, the shader's own ray draws the shadows as in 1.2.0, and the log says so.
+
 ## 1.2.0 (2026-12-25)
 - New row "Contact Shadows" in the advanced graphics settings, below Shadows: Off, Performance or Quality. It applies at once and also works next to the rows of the DLSS mod.
 - New settings file `KCDFarContactShadows.ini` next to `KingdomCome.exe`: length, strength, thickness, foliage, softness, edge fade. Changes apply while the game runs.

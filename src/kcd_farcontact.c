@@ -1,4 +1,4 @@
-/* KCDFarContactShadows 1.2.0 - plugin (ASI) for Kingdom Come: Deliverance (KCD1), any store version.
+/* KCDFarContactShadows 2.0 - plugin (ASI) for Kingdom Come: Deliverance (KCD1), any store version.
  *
  * The mod's sun shadow shader is the file Shaders/HWScripts/CryFX/ShadowMaskGen.cfx in Mods/.../FarContactShadows.pak. The game
  * compiles shader source only when it has no compiled version, and Engine/shadercache.pak holds compiled stock versions of the two
@@ -12,6 +12,10 @@
  * the game would compile (checked through the game's own file system). Without the mod's pak the stock shaders load at that point, so
  * the sun shadows cannot go missing.
  *
+ * Since 2.0 the contact shadows themselves are drawn by the plugin with Bend Studio's method (src/bend): after the game's last sun shadow
+ * pass it runs their compute shader on the game's depth picture and puts the result into the game's sun shadow mask. If that is not
+ * possible, the shader's own ray does the job, as in 1.2.0.
+ *
  * Since 1.2.0 it also passes the settings (KCDFarContactShadows.ini, and the "Contact Shadows" row it adds to the graphics settings)
  * to the shader while the game runs: before each sun shadow pass it writes two constant vectors of the renderer that this pass does
  * not use, and puts the old values back afterwards. If one of these parts is not found in the game's code, the shadows still work
@@ -24,13 +28,11 @@
  * and the log says why. Log: KCDFarContactShadows.log next to the .asi.
  */
 #define WIN32_LEAN_AND_MEAN
+#define COBJMACROS
 #include <windows.h>
+#include <d3d11.h>
 
-#ifdef FCS_DEV
-#define TITLE "KCDFarContactShadows 1.2.0 (test build)"
-#else
-#define TITLE "KCDFarContactShadows 1.2.0"
-#endif
+#define TITLE "KCDFarContactShadows 2.0"
 #define MARKER "FarContactShadows (kcd1-sss)"   /* comment in the mod's ShadowMaskGen.cfx */
 #define SOURCE "Shaders/HWScripts/CryFX/ShadowMaskGen.cfx"
 
@@ -236,25 +238,16 @@ static int resolve(struct fn *mr)
 /* ---- settings ---- */
 static const char INI_TEXT[] =
     "; Far Contact Shadows settings. Changes in this file work at once, also while the game runs.\r\n\r\n"
-    "; Off (the game's own contact shadows, about 3 m), Performance (up to 100 m, fewer steps) or Quality (as far as the sun shadows).\r\n"
+    "; Off (the game's own contact shadows, about 3 m), Performance (shorter shadows, cheaper) or Quality (longer shadows).\r\n"
     "; The Contact Shadows row in the game's graphics settings writes this line.\r\n"
     "Quality = Quality\r\n\r\n"
-    "; Shadow length, 0.25 to 3. 1 = 6 % of the distance to the camera.\r\nLength = 1.0\r\n\r\n"
     "; How dark the shadows are, 0 to 1.\r\nStrength = 1.0\r\n\r\n"
-    "; How thick objects count as, 0.25 to 4. Higher closes gaps in shadows, too high adds false shadows behind thin objects.\r\nThickness = 1.0\r\n\r\n"
-    "; Shadows cast by grass and leaves, 0 to 1. 0 = none.\r\nFoliage = 1.0\r\n\r\n"
-    "; How much a shadow fades toward its far end, 0 to 1. 0 = a hard end.\r\nSoftness = 0.5\r\n\r\n"
-    "; Width of the fade at the screen edges as a part of the screen height, 0 to 0.3. It stops shadows from popping when you turn.\r\nEdgeFade = 0.05\r\n";
-enum { S_LEN, S_STR, S_THICK, S_FOL, S_SOFT, S_EDGE, S_N };
-static const struct { const char *key; float lo, hi, def; } SET[S_N] = { { "length", 0.25f, 3, 1 }, { "strength", 0, 1, 1 }, { "thickness", 0.25f, 4, 1 }, { "foliage", 0, 1, 1 }, { "softness", 0, 1, 0.5f }, { "edgefade", 0, 0.3f, 0.05f } };
-static const char *const MODES[] = { "Off", "Performance", "Quality", "NoSkip" };   /* NoSkip: test build only */
-#ifdef FCS_DEV
-#define MODE_N 4
-#else
+    "; How thick objects count as, 0.25 to 4. Higher closes gaps in shadows, too high adds false shadows behind thin objects.\r\nThickness = 1.0\r\n";
+enum { S_STR, S_THICK, S_N };
+static const struct { const char *key; float lo, hi, def; } SET[S_N] = { { "strength", 0, 1, 1 }, { "thickness", 0.25f, 4, 1 } };
+static const char *const MODES[] = { "Off", "Performance", "Quality" };
 #define MODE_N 3
-#endif
-static float g_set[S_N]; static volatile int g_mode = 2; static int g_bench;
-static volatile float g_live[8] = { 7312, 2, 1, 1, 1, 1, 0.5f, 0.05f };   /* what the shader gets: see make_live.py */
+static float g_set[S_N] = { 1, 1 }; static volatile int g_mode = 2;
 static FILETIME g_ini_time; static char g_ini[8192]; static DWORD g_ini_len;
 static void log_f(float v) { ULONGLONG m = (ULONGLONG)(v * 1000.0f + 0.5f); log_u(m / 1000); log_s("."); m %= 1000; if (m < 100) log_s("0"); if (m < 10) log_s("0"); log_u(m); }
 static int key_is(const char *p, const char *key) { while (*key) if (lower(*p++) != *key++) return 0; while (*p == ' ' || *p == '\t') p++; return *p == '='; }
@@ -274,26 +267,18 @@ static void ini_write(const char *a, DWORD an, const char *b, DWORD bn, const ch
     WriteFile(h, a, an, &w, NULL); if (bn) WriteFile(h, b, bn, &w, NULL); if (cn) WriteFile(h, c, cn, &w, NULL);
     GetFileTime(h, NULL, NULL, &g_ini_time); CloseHandle(h);
 }
-static void live_update(void)
-{
-    g_live[1] = (float)g_mode; g_live[2] = g_set[S_LEN]; g_live[3] = g_set[S_STR]; g_live[4] = g_set[S_THICK]; g_live[5] = g_set[S_FOL]; g_live[6] = g_set[S_SOFT]; g_live[7] = g_set[S_EDGE];
-}
 static void settings_load(void)
 {
     const char *p; int i, mode = 2, k;
     for (i = 0; i < S_N; i++) g_set[i] = SET[i].def;
     if (!ini_read()) { ini_write(INI_TEXT, sizeof INI_TEXT - 1, NULL, 0, NULL, 0); ini_read(); }
-    g_bench = 0;
     for (p = g_ini; *p; ) {
         while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
         for (i = 0; i < S_N; i++) if (key_is(p, SET[i].key)) { const char *q = p; float v; while (*q != '=') q++; q++; while (*q == ' ' || *q == '\t') q++; v = number(q); g_set[i] = v < SET[i].lo ? SET[i].lo : v > SET[i].hi ? SET[i].hi : v; }
         if (key_is(p, "quality")) { const char *q = p; while (*q != '=') q++; q++; while (*q == ' ' || *q == '\t') q++; for (i = 0; i < MODE_N; i++) { for (k = 0; MODES[i][k] && lower(q[k]) == lower(MODES[i][k]); k++) ; if (!MODES[i][k]) mode = i; } }
-#ifdef FCS_DEV
-        if (key_is(p, "bench")) g_bench = 1;
-#endif
         while (*p && *p != '\n') p++;
     }
-    g_mode = mode; live_update();
+    g_mode = mode;
     LOG(log_s("settings: "); log_s(MODES[mode]); for (i = 0; i < S_N; i++) { log_s(", "); log_s(SET[i].key); log_s(" "); log_f(g_set[i]); });
 }
 static void save_mode(int mode)   /* rewrite the Quality line, keep the rest of the file */
@@ -323,36 +308,42 @@ typedef int (*getival_t)(void *);
 #define CVAR_INT(cv) (((getival_t)VT(cv, 2))(cv))
 /* mov rax,rsp ; mov [rax+20h],r9b ; mov [rax+10h],rdx ; push rbp ; push rbx ; push rsi */
 static const BYTE PASS_PROLOGUE[14] = { 0x48,0x8b,0xc4, 0x44,0x88,0x48,0x20, 0x48,0x89,0x50,0x10, 0x55, 0x53, 0x56 };
-#ifdef FCS_DEV
-/* benchmark: the modes in turn, 3 s each, 6 rounds; the first 0.8 s after a switch does not count. A frame = one shadow call for cascade 0 */
-static void bench_frame(void)
+/* ---- Bend Studio's shadows, drawn by the plugin ---- */
+static ID3D11DeviceContext *g_ctx; static ID3D11Device *g_dev;
+static void find_device(BYTE *rd)
 {
-    static const int seq[4] = { 0, 3, 2, 1 }; static LARGE_INTEGER f, t0, last; static int step = -1, was; static double sum[4], rs[6][4]; static DWORD n[4]; static double acc; static DWORD cnt;
-    LARGE_INTEGER t; double el; int i, k;
-    if (!g_bench) { if (step >= 0) { step = -1; live_update(); } return; }
-    QueryPerformanceCounter(&t);
-    if (step < 0) { QueryPerformanceFrequency(&f); was = g_mode; step = 0; t0 = t; for (i = 0; i < 4; i++) { sum[i] = 0; n[i] = 0; } acc = 0; cnt = 0; g_live[1] = (float)seq[0]; LOG(log_s("bench: start")); return; }
-    if (step >= 24) return;
-    el = (double)(t.QuadPart - t0.QuadPart) / (double)f.QuadPart;
-    if (el > 0.8) { if (cnt++) acc += (double)(t.QuadPart - last.QuadPart) / (double)f.QuadPart; last = t; }
-    if (el < 3.0) return;
-    i = step & 3; if (cnt > 1) { rs[step >> 2][i] = acc / (cnt - 1); sum[i] += acc; n[i] += cnt - 1; }
-    step++; t0 = t; acc = 0; cnt = 0; g_live[1] = (float)seq[step & 3];
-    if (step == 24) {
-        for (i = 0; i < 4; i++) LOG(log_s("bench: "); log_s(MODES[seq[i]]); log_s(": "); log_f((float)(sum[i] / n[i] * 1000)); log_s(" ms, "); log_f((float)(n[i] / sum[i])); log_s(" fps; rounds ms"); for (k = 0; k < 6; k++) { log_s(" "); log_f((float)(rs[k][i] * 1000)); });
-        LOG(log_s("bench: done")); g_live[1] = (float)was;
+    static const GUID iid = { 0xdb6f6ddb, 0xac77, 0x4e88, { 0x82,0x53,0x81,0x9d,0xf9,0xbb,0xf1,0x40 } }; BYTE *m = (BYTE *)GetModuleHandleA("d3d11.dll"); DWORD sz, o;
+    if (!m) return;
+    sz = ((IMAGE_NT_HEADERS *)(m + ((IMAGE_DOS_HEADER *)m)->e_lfanew))->OptionalHeader.SizeOfImage;
+    for (o = 8; o < 0x40000 && !g_ctx; o += 8) {
+        BYTE **q; if (!(o & 4095) && IsBadReadPtr(rd + o, 4096)) break;
+        q = *(BYTE ***)(rd + o); if ((ULONG_PTR)q < 0x10000 || ((ULONG_PTR)q & 7) || (ULONG_PTR)q >> 47 || IsBadReadPtr(q, 8)) continue;
+        if (*q < m || *q >= m + sz) continue;
+        if (((IUnknown *)q)->lpVtbl->QueryInterface((IUnknown *)q, &iid, (void **)&g_dev) == 0 && g_dev) { ID3D11Device_GetImmediateContext(g_dev, &g_ctx); LOG(log_s("graphics device found at renderer+"); log_x(o)); }
     }
 }
-#endif
+#include "bend/bend_run.h"
+
+/* The engine draws the sun shadows cascade by cascade, near to far, each limited by the stencil to the pixels it covers. The shader gets two vectors:
+ * A = 7312 + mode + 16 * kind, length, strength, thickness; B = the cascade's edge fade (the game writes it itself), foliage, soft end, edge fade.
+ * Normally strength is 0: no ray in the shader, and after the last cascade Bend's shadows for the whole screen.
+ * Without Bend's part: the shader's ray in every cascade, and in Quality once more without a stencil limit (kind 1) for everything past the last cascade. */
+#define FR_TYPE(f) (*(int *)(f))
+#define FR_BLEND(f) (*((f) + 0xaa))
+#define FR_LOD(f) (*(int *)((f) + 0x1074))
 static __attribute__((noinline)) void hook_pass(BYTE *rd, void *light, BYTE *frustum, ULONG_PTR shadow, ULONG_PTR a5, ULONG_PTR a6, ULONG_PTR a7)
 {
-    float *a = (float *)(rd + g_slots) + SLOT_A * 4, *b = (float *)(rd + g_slots) + SLOT_B * 4, keep[8]; int i;
-#ifdef FCS_DEV
-    if ((shadow & 255) && !*(DWORD *)(frustum + 0x1074) && !(a5 & 255)) bench_frame();
-#endif
-    for (i = 0; i < 4; i++) { keep[i] = a[i]; keep[i + 4] = b[i]; a[i] = g_live[i]; b[i] = g_live[i + 4]; }
-    if (g_cv_ss && CVAR_INT(g_cv_ss) == 0) a[1] = 0;
+    static int seen, last; float *a = (float *)(rd + g_slots) + SLOT_A * 4, *b = (float *)(rd + g_slots) + SLOT_B * 4, keep[8];
+    int i, mode = g_mode, bend, lod = FR_LOD(frustum), sun = (shadow & 255) && !(a5 & 255) && !(a6 & 255) && (unsigned)FR_TYPE(frustum) <= 2, end;
+    if (g_cv_ss && CVAR_INT(g_cv_ss) == 0) mode = 0;
+    bend = mode && bend_ready(rd);
+    for (i = 0; i < 4; i++) { keep[i] = a[i]; keep[i + 4] = b[i]; }
+    a[0] = 7312.0f + (float)(bend ? 2 : mode); a[1] = 1; a[2] = bend ? 0 : g_set[S_STR]; a[3] = g_set[S_THICK]; b[0] = b[2] = 0.5f; b[1] = 1; b[3] = 0.05f;
+    if (sun) { if (lod < seen) { last = seen; seen = 0; } if (lod > seen) seen = lod; }
     g_pass(rd, light, frustum, shadow, a5, a6, a7);
+    end = sun && last >= 1 && lod == last;
+    if (end && bend) bend_frame(mode == 2);
+    else if (end && mode == 2 && FR_BLEND(frustum)) { a[0] = 7312.0f + 2 + 16; g_pass(rd, light, frustum, shadow, 0, 0, 0); }
     for (i = 0; i < 4; i++) { a[i] = keep[i]; b[i] = keep[i + 4]; }
 }
 /* offset of the renderer's constant vectors: the caller of the pass stores x, y, z of vectors 10, 11 and 12 (movss [reg+disp32],xmm) */
@@ -391,7 +382,7 @@ static void pass_install(void)
 #define CVAR "r_FarContactShadows"
 #define ROW_ANCHOR "nodeIn=\"601\" nodeOut=\"813\""   /* last choice of Shadows -> next row */
 static const char ROW_NODES[] =
-    "    <Node Id=\"1100\" Class=\"UI:Functions:MainMenu:AddChoicesButton\" pos=\"-740,-1100,0\" flags=\"0\">\r\n      <Inputs instanceID=\"-1\" buttonId=\"SW_FCS\" containerIndex=\"0\" uiText=\"Contact Shadows\" tooltip=\"Far Contact Shadows. Off: the game's own, about 3 m. Performance: up to 100 m. Quality: full distance.\" disable=\"0\" sound=\"\" />\r\n    </Node>\r\n"
+    "    <Node Id=\"1100\" Class=\"UI:Functions:MainMenu:AddChoicesButton\" pos=\"-740,-1100,0\" flags=\"0\">\r\n      <Inputs instanceID=\"-1\" buttonId=\"SW_FCS\" containerIndex=\"0\" uiText=\"Contact Shadows\" tooltip=\"Far Contact Shadows. Off: the game's own, about 3 m. Performance: shorter shadows. Quality: longer shadows.\" disable=\"0\" sound=\"\" />\r\n    </Node>\r\n"
     "    <Node Id=\"1101\" Class=\"UI:Functions:MainMenu:AddChoiceOption\" pos=\"-440,-1100,0\" flags=\"0\">\r\n      <Inputs instanceID=\"-1\" choiceId=\"0\" buttonId=\"SW_FCS\" containerIndex=\"0\" uiText=\"Off\" tooltip=\"\" disable=\"0\" />\r\n    </Node>\r\n"
     "    <Node Id=\"1102\" Class=\"UI:Functions:MainMenu:AddChoiceOption\" pos=\"-290,-1100,0\" flags=\"0\">\r\n      <Inputs instanceID=\"-1\" choiceId=\"1\" buttonId=\"SW_FCS\" containerIndex=\"0\" uiText=\"Performance\" tooltip=\"\" disable=\"0\" />\r\n    </Node>\r\n"
     "    <Node Id=\"1103\" Class=\"UI:Functions:MainMenu:AddChoiceOption\" pos=\"-140,-1100,0\" flags=\"0\">\r\n      <Inputs instanceID=\"-1\" choiceId=\"2\" buttonId=\"SW_FCS\" containerIndex=\"0\" uiText=\"Quality\" tooltip=\"\" disable=\"0\" />\r\n    </Node>\r\n"
@@ -510,7 +501,7 @@ static void watch(void)
         Sleep(250);
         if (g_cv && (v = CVAR_INT(g_cv)) != g_cv_last) {
             g_cv_last = v; if (v < 0 || v > 2) continue;
-            if (v != g_mode) { g_mode = v; live_update(); LOG(log_s("graphics settings: "); log_s(MODES[v])); save_mode(v); }
+            if (v != g_mode) { g_mode = v; LOG(log_s("graphics settings: "); log_s(MODES[v])); save_mode(v); }
         }
         if (GetFileAttributesExW(g_ini_path, GetFileExInfoStandard, &fa) && CompareFileTime(&fa.ftLastWriteTime, &g_ini_time)) {
             settings_load(); num[0] = (char)('0' + (g_mode > 2 ? 2 : g_mode));

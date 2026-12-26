@@ -16,7 +16,7 @@ M=$B/mod/FarContactShadows; S=$B/release/FarContactShadows; OUT=$B/FarContactSha
 rm -rf "$B/release"; mkdir -p "$S/Data" "$S/install"
 cp -p "$M/Data/FarContactShadows.pak" "$S/Data/"
 cp -p "$M/mod.manifest" "$S/"
-cp "$ASI" "$S/install/"; cp "$UAL" "$S/install/version.dll"; sed 's/\r$//; s/$/\r/' "$LIC" > "$S/install/Ultimate-ASI-Loader-LICENSE.txt"
+cp "$ASI" "$S/install/"; sed 's/\r$//; s/$/\r/' "$R/../src/bend/LICENSE.txt" > "$S/install/Bend-Studio-SSS-LICENSE.txt"; cp "$UAL" "$S/install/version.dll"; sed 's/\r$//; s/$/\r/' "$LIC" > "$S/install/Ultimate-ASI-Loader-LICENSE.txt"
 python3 -I - "$R" "$S" "$ASI" "$UAL" <<'PY'
 import hashlib, os, re, sys
 R, S, asi, ual = sys.argv[1:]

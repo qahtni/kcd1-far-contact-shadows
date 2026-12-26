@@ -1,5 +1,13 @@
 # Third-party software
 
+## Bend Studio's screen space shadows
+
+- Project: https://www.bendstudio.com/blog/inside-bend-screen-space-shadows/
+- Copyright 2023 Sony Interactive Entertainment
+- License: Apache License 2.0 ([src/bend/LICENSE.txt](src/bend/LICENSE.txt), in the release archive `install/Bend-Studio-SSS-LICENSE.txt`)
+
+Changed copies are in `src/bend/`: `bend_sss_fcs.hlsli` (from `bend_sss_gpu.h`: Direct3D 11, rules for hanging cloth and thin blockers), `bend_list.h` and `bend_setup.hlsl` (from `bend_sss_cpu.h`: runs on the graphics card). Bend Studio and Sony Interactive Entertainment have nothing to do with this mod.
+
 ## Ultimate ASI Loader
 
 - Project: https://github.com/ThirteenAG/Ultimate-ASI-Loader

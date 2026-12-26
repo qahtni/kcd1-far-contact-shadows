@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Far Contact Shadows 1.2.0 - uninstaller for Windows (Steam, GOG, Epic, Xbox app).
+rem Far Contact Shadows 2.0 - uninstaller for Windows (Steam, GOG, Epic, Xbox app).
 rem Works from the game folder (the installer leaves a copy there as FarContactShadows-Uninstall.bat),
 rem from Mods\FarContactShadows, or from the extracted archive anywhere else (it then finds the game
 rem the same way the installer does; or drag the game folder onto this file).
@@ -21,7 +21,7 @@ set "SELF=%~dp0"
 set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
 set "SELFDEL="
-echo Far Contact Shadows 1.2.0 - uninstall
+echo Far Contact Shadows 2.0 - uninstall
 call :findgame
 if not defined GAME call :askgame
 if not defined GAME goto :nogame

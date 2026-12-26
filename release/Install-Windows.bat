@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Far Contact Shadows 1.2.0 - installer for Windows (Steam, GOG, Epic, Xbox app).
+rem Far Contact Shadows 2.0 - installer for Windows (Steam, GOG, Epic, Xbox app).
 rem Double-click it in the extracted archive, wherever that is (Downloads, Mods\FarContactShadows, ...).
 rem It finds the game itself: in the folder around it (Mods\<mod>), else in every Steam library, else
 rem where GOG, Epic or the Xbox app installed it. If it finds nothing it asks. To pick a folder
@@ -26,7 +26,7 @@ set "SELF=%~dp0"
 set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
 set "COPIED="
-echo Far Contact Shadows 1.2.0 - install
+echo Far Contact Shadows 2.0 - install
 call :findgame
 if not defined GAME call :askgame
 if not defined GAME goto :nogame

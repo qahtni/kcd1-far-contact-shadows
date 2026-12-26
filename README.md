@@ -2,22 +2,21 @@
 
 A mod for **Kingdom Come: Deliverance** (1.9.8), by mrtaxerman.
 
-The game's sun screen-space shadows (contact shadows) only run in the nearest sun shadow cascade and fade out after about 3 m. This mod runs them in every sun shadow cascade, so they reach as far as the sun shadows do (about 250 m at the highest shadow setting), and lets grass and foliage receive them.
+The game's sun screen-space shadows (contact shadows) only run in the nearest sun shadow cascade and fade out after about 3 m. This mod draws them over the whole view, with the method Bend Studio made for Days Gone, and lets grass and foliage receive them.
 
 ## Changes
 
-- Screen-space sun shadows run in all sun shadow cascades instead of the first one only.
-- Ray length, depth bias and thickness scale with view distance.
-- The 3 m fade-out is removed.
-- Grass and foliage receive screen-space shadows. Shadows cast by foliage use separate thickness and strength on foliage and on other surfaces.
-- Only the sun shadow shader (`ShadowMaskGen.cfx`) is changed.
+- Contact shadows for everything in view, fading out between 2.5 and 4 km, instead of the first 3 m.
+- Every pixel on the way to the sun is checked. Thin blockers (ropes, sticks, wires) cast thin shadows, and shadows of single grass blades and leaves are softened.
+- Grass and foliage receive them. Tents and other hanging cloth have no dark wedges where the sun shines through.
+- Only the sun shadow shader (`ShadowMaskGen.cfx`) is changed; the plugin draws the shadows into the game's sun shadow mask.
 - Off, Performance and Quality in the game's graphics settings, and more in an ini file.
 
 How it works, and why it needs a small plugin: [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 
 ## Download
 
-Get `FarContactShadows-1.2.0.7z` from [Releases](../../releases) or [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance/mods/2455). It holds the mod, the plugin with its loader, and the installers.
+Get `FarContactShadows-2.0.7z` from [Releases](../../releases) or [Nexus Mods](https://www.nexusmods.com/kingdomcomedeliverance/mods/2455). It holds the mod, the plugin with its loader, and the installers.
 
 ## Install
 
@@ -57,13 +56,13 @@ The first start after installing builds the new shadow shader once. To check, op
 
 In the game: Settings > Advanced Graphics Settings > **Contact Shadows** (below Shadows). It applies at once.
 
-| | Reach | Cost at 4K (DLAA, RX 9070 XT) |
+| | Shadows | Cost at 4K (DLAA, RX 9070 XT) |
 |---|---|---|
 | Off | about 3 m, the game's own contact shadows | |
-| Performance | up to 100 m, 12 steps | 0.08 - 0.12 ms per frame (about 1 - 2 % fps) |
-| Quality | as far as the sun shadows, 24 steps | 0.19 - 0.24 ms per frame (about 3 - 4 % fps) |
+| Performance | whole view, up to 60 pixels long | 0.34 - 0.53 ms per frame |
+| Quality | whole view, up to 124 pixels long | 0.50 - 0.80 ms per frame |
 
-`KCDFarContactShadows.ini` next to `KingdomCome.exe` (made at the first start) has length, strength, thickness, foliage, softness and edge fade. Changes apply while the game runs; delete the file to get the defaults back.
+`KCDFarContactShadows.ini` next to `KingdomCome.exe` (made at the first start) has strength and thickness. Changes apply while the game runs; delete the file to get the defaults back.
 
 ## Tested on
 
@@ -87,14 +86,13 @@ By hand: delete `KCDFarContactShadows.asi`, `.ini` and `.log` (and `version.dll`
 - Made for game version 1.9.8. No game files are replaced, so "Verify integrity" does not turn the mod off.
 - Not compatible with other mods that replace `ShadowMaskGen.cfx`.
 - At the Low shadow setting the game turns contact shadows off, also with this mod.
-- Reach depends on the shadow quality setting (number of sun shadow cascades).
 
 ## Building from source
 
 The repo holds no game files. `build.sh` reads the stock shader from your own copy of the game, compiles the plugin and builds the release archive:
 
 ```
-UAL_DLL=dinput8.dll UAL_LICENSE=LICENSE ./build.sh "/path/to/KingdomComeDeliverance"   # writes ./build/FarContactShadows-1.2.0.7z
+UAL_DLL=dinput8.dll UAL_LICENSE=LICENSE ./build.sh "/path/to/KingdomComeDeliverance"   # writes ./build/FarContactShadows-2.0.7z
 ```
 
 Needs Python 3, 7-Zip (`7z`), mingw-w64 and two files of [Ultimate ASI Loader v10.0.2](https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/tag/v10.0.2) ([THIRD_PARTY.md](THIRD_PARTY.md)). With game 1.9.8 the mod pak is byte-identical to the published one, and the script prints that check.
@@ -104,6 +102,8 @@ Needs Python 3, 7-Zip (`7z`), mingw-w64 and two files of [Ultimate ASI Loader v1
 | `src/make_sss_mod.py` | Patches the stock `ShadowMaskGen.cfx`: far-reaching contact shadow function, all cascades, foliage settings. Every replacement must match the stock text exactly once. |
 | `src/make_compat.py` | Float-only copies of the stock helpers so Proton's shader compiler can build the shader, plus the 1.0.1 low-sun fix (`ownsurface=1`) and the 1.0.2 cloth fixes (`nocloth=1 speckeys=1 decalkeys=1 clothblock=1`). Writes the mod pak. |
 | `src/make_live.py` | The 1.2.0 changes: live settings from the plugin, less work per pixel, softer shadow ends, fade at the screen edges, and the game's own contact shadows for Off. |
+| `src/make_far.py` | The 2.0 changes to the shader: the thickness setting works, and a pass past the last cascade for the case that Bend's method can't be used. |
+| `src/bend/` | Bend Studio's method, changed for Direct3D 11 and this game (Apache 2.0). `bend_dxbc.h` holds the compiled shaders, because Proton's compiler can't build the source; `build_bend.sh` makes it with Microsoft's compiler. |
 | `src/kcd_farcontact.c`, `src/build_plugin.sh` | The plugin: keeps the game from using its two precompiled sun shadow shaders, so it compiles the mod's. Adds the row to the graphics settings and hands the settings to the shader. |
 | `release/` | Installers, uninstallers, the archive README, `build_release.sh`, and tests for the installers on fake game folders. |
 | `tools/compat/` | Compiler test bench: builds every shader permutation with Microsoft's compiler and each Proton vkd3d-shader version ([README](tools/compat/README.md)). |
@@ -113,4 +113,4 @@ Needs Python 3, 7-Zip (`7z`), mingw-w64 and two files of [Ultimate ASI Loader v1
 
 The code in this repository is released into the public domain under [The Unlicense](LICENSE): do whatever you want with it.
 
-The mod changes Warhorse Studios' `ShadowMaskGen.cfx` (CRYENGINE). That shader stays the property of its owners and is not covered by the Unlicense. Ultimate ASI Loader is MIT-licensed ([THIRD_PARTY.md](THIRD_PARTY.md)).
+The mod changes Warhorse Studios' `ShadowMaskGen.cfx` (CRYENGINE). That shader stays the property of its owners and is not covered by the Unlicense. `src/bend/` is Bend Studio's work under the Apache License 2.0, with changes. Ultimate ASI Loader is MIT-licensed ([THIRD_PARTY.md](THIRD_PARTY.md)).
