@@ -92,12 +92,18 @@ out:
     REL(rtv); REL(bl); REL(ds); REL(rs); REL(il); REL(vs); REL(ps); REL(gs); REL(hs); REL(dos); REL(cs);
     return ok;
 }
+static int g_bend_wait;   /* calls to leave out before the next try */
 static int bend_ready(BYTE *rd)   /* 0 = not possible: the shader's own ray does it */
 {
+    if (g_bend_wait) { g_bend_wait--; return 0; }
     if (!B.state) { if (!g_ctx) find_device(rd); B.state = g_ctx && bend_make() ? 1 : -1; LOG(log_s(B.state > 0 ? "Bend: ready" : g_ctx ? "Bend: NOT available, using the shader's ray" : "Bend: graphics device not found, using the shader's ray")); }
     return B.state > 0;
 }
-static void bend_frame(int longer)   /* not drawn for 600 frames in a row: something is not as expected, back to the shader's ray */
+static void bend_frame(int longer)   /* not drawn for 60 frames in a row: something is not as expected, the shader's ray for some seconds, then another try */
 {
-    static int misses; if (bend_draw(longer)) misses = 0; else if (++misses == 600) { B.state = -1; LOG(log_s("Bend: the game's pictures are not where expected, using the shader's ray")); }
+    static int misses, limit = 60, wait = 2000, told;
+    if (bend_draw(longer)) { misses = 0; limit = 60; wait = 2000; return; }
+    if (++misses < limit) return;
+    misses = 0; limit = 2; g_bend_wait = wait; if (wait < 500000) wait *= 2;   /* the next tries are short and come less and less often */
+    if (!told++) LOG(log_s("Bend: the game's pictures are not where expected, using the shader's ray for now"));
 }

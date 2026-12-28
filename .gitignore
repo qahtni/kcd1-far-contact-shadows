@@ -19,5 +19,9 @@ __pycache__/
 *.hlsl
 !/src/bend/*.hlsl
 
+# made by src/lights/build_lights.py, hold the game's shader
+/src/lights/lights_dxbc.bin
+/src/lights/lights_table.h
+
 # compiled plugin
 /src/out/

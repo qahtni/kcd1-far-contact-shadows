@@ -24,7 +24,20 @@ Settings > Advanced Graphics Settings > **Contact Shadows** (below Shadows). It 
 | Performance | whole view, shorter (up to 60 pixels) | 0.3 - 0.5 ms per frame (about 2 - 3 % at 60 fps) |
 | Quality | whole view, longer (up to 124 pixels) | 0.5 - 0.8 ms per frame (about 3 - 5 % at 60 fps) |
 
-Strength and thickness are in `KCDFarContactShadows.ini` next to `KingdomCome.exe` (made at the first start). Changes apply while the game runs. Delete the file to get the defaults back.
+Strength and thickness are in `KCDFarContactShadows.ini` next to `KingdomCome.exe` (made at the first start). Changes apply while the game runs. To get the defaults back, delete the file and start the game again.
+
+### Torches and candles (experimental, off by default)
+
+Set `LightShadows = 1` in `KCDFarContactShadows.ini` and start the game again. Torches, candles and other point lights and spotlights then cast contact shadows too, also the many lights that have no shadows in the original game. This has not been tested much and its cost has not been measured, so please report what looks wrong. After that restart you can switch it off and on while the game runs.
+
+Optional lines for the same file:
+
+| Line | Meaning | Default |
+|---|---|---|
+| `LightKinds` | 1 = only lights with shadows of their own, 2 = only lights without, 3 = both | 3 |
+| `LightLength` | longest shadow in metres | 0.5 |
+| `LightStrength` | how dark, 0 to 1 | 1 |
+| `LightDistance` | how far from the camera, in metres | 30 |
 
 ## Requirements
 
@@ -68,10 +81,10 @@ Attach `KCDFarContactShadows.log` from the folder with `KingdomCome.exe`. If tha
 The repo holds no game files. `build.sh` reads the stock shader from your own copy of the game, compiles the plugin and builds the release archive:
 
 ```
-UAL_DLL=dinput8.dll UAL_LICENSE=LICENSE ./build.sh "/path/to/KingdomComeDeliverance"   # writes ./build/FarContactShadows-2.0.7z
+FXC=fxc_lite.exe UAL_DLL=dinput8.dll UAL_LICENSE=LICENSE ./build.sh "/path/to/KingdomComeDeliverance"   # writes ./build/FarContactShadows-2.1.7z
 ```
 
-Needs Python 3, 7-Zip (`7z`), mingw-w64 and two files of [Ultimate ASI Loader v10.0.2](https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/tag/v10.0.2) ([THIRD_PARTY.md](THIRD_PARTY.md)). With game 1.9.8 the mod pak is byte-identical to the published one, and the script prints that check.
+Needs Python 3, 7-Zip (`7z`), mingw-w64, wine, `fxc_lite.exe` (built from `tools/compat/fxc_lite.c`) and two files of [Ultimate ASI Loader v10.0.2](https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/tag/v10.0.2) ([THIRD_PARTY.md](THIRD_PARTY.md)). With game 1.9.8 the mod pak is byte-identical to the published one, and the script prints that check.
 
 | Path | What |
 |---|---|
@@ -80,6 +93,7 @@ Needs Python 3, 7-Zip (`7z`), mingw-w64 and two files of [Ultimate ASI Loader v1
 | `src/make_live.py` | The 1.2.0 changes: live settings from the plugin, less work per pixel, softer shadow ends, fade at the screen edges, and the game's own contact shadows for Off. |
 | `src/make_far.py` | The 2.0 changes to the shader: the thickness setting works, and a pass past the last cascade for the case that Bend's method can't be used. |
 | `src/bend/` | Bend Studio's method, changed for Direct3D 11 and this game (Apache 2.0). `bend_dxbc.h` holds the compiled shaders, because Proton's compiler can't build the source; `build_bend.sh` makes it with Microsoft's compiler. |
+| `src/lights/`, `src/lights_run.h` | Contact shadows for torches and other local lights. `build_lights.py` makes the changed lighting shaders from your own copy of the game; `lights.hlsli` is the added part. |
 | `src/kcd_farcontact.c`, `src/build_plugin.sh` | The plugin: keeps the game from using its two precompiled sun shadow shaders, so it compiles the mod's. Adds the row to the graphics settings and hands the settings to the shader. |
 | `release/` | Installers, uninstallers, the archive README, `build_release.sh`, and tests for the installers on fake game folders. |
 | `tools/compat/` | Compiler test bench: builds every shader permutation with Microsoft's compiler and each Proton vkd3d-shader version ([README](tools/compat/README.md)). |
@@ -89,4 +103,4 @@ Needs Python 3, 7-Zip (`7z`), mingw-w64 and two files of [Ultimate ASI Loader v1
 
 The code in this repository is released into the public domain under [The Unlicense](LICENSE): do whatever you want with it.
 
-The mod changes Warhorse Studios' `ShadowMaskGen.cfx` (CRYENGINE). That shader stays the property of its owners and is not covered by the Unlicense. `src/bend/` is Bend Studio's work under the Apache License 2.0, with changes. Ultimate ASI Loader is MIT-licensed ([THIRD_PARTY.md](THIRD_PARTY.md)).
+The mod changes Warhorse Studios' `ShadowMaskGen.cfx` and `TiledDeferredShadingCS` (CRYENGINE). These shaders stay the property of their owners and are not covered by the Unlicense. `src/bend/` is Bend Studio's work under the Apache License 2.0, with changes. Ultimate ASI Loader is MIT-licensed ([THIRD_PARTY.md](THIRD_PARTY.md)).

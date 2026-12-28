@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Far Contact Shadows 2.0 - installer for Steam Deck / Linux (Proton).
+# Far Contact Shadows 2.1 - installer for Steam Deck / Linux (Proton).
 #   bash Install-Linux-SteamDeck.sh [game folder]
 # Run it from the extracted archive, wherever that is (Downloads, Mods/FarContactShadows, ...).
 # It finds the game itself: in the folder around it (Mods/<mod>), else in every Steam library
@@ -33,7 +33,7 @@ die() { echo; echo "ERROR: $*"; echo "Nothing more was changed."; exit 1; }
 @COMMON_SH@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "Far Contact Shadows 2.0 - install"
+echo "Far Contact Shadows 2.1 - install"
 pick_game "$@"
 [ "$SELF" != "$GAME" ] || die "Extract the archive into a folder of its own (for example Downloads), not into the game folder itself."
 pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
@@ -42,6 +42,16 @@ for f in Data/FarContactShadows.pak install/KCDFarContactShadows.asi install/ver
 [ "$(sha "$SELF/install/version.dll")" = "$UAL_SHA" ] || die "install/version.dll is damaged. Download the mod again."
 
 # 1. Mod files
+INMODS=; COPIES=
+[ -d "$MODS" ] && [ "$(cd "$SELF/.." && pwd -P)" = "$(cd "$MODS" && pwd -P)" ] && INMODS=1
+for p in "$MODS"/*/Data/FarContactShadows.pak; do
+  [ -f "$p" ] || continue; p=$(dirname "$(dirname "$p")")
+  [ -n "$INMODS" ] && [ "$(cd "$p" && pwd -P)" = "$(cd "$SELF" && pwd -P)" ] || COPIES="$COPIES${COPIES:+, }Mods/$(basename "$p")"
+done
+case "$INMODS:$COPIES" in
+  1:?*) die "There is another copy of this mod: $COPIES. Delete it (or remove it in Vortex), then run this again.";;
+  :*,*) die "There is more than one copy of this mod: $COPIES. Delete all but one, then run this again.";;
+esac
 if [ -d "$MODS" ] && [ "$(cd "$SELF/.." && pwd -P)" = "$(cd "$MODS" && pwd -P)" ]; then
   MODDIR=$SELF; echo "Mod files: already in Mods/$(basename "$MODDIR")."
 else

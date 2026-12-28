@@ -1,4 +1,4 @@
-/* KCDFarContactShadows 2.0 - plugin (ASI) for Kingdom Come: Deliverance (KCD1), any store version.
+/* KCDFarContactShadows 2.1 - plugin (ASI) for Kingdom Come: Deliverance (KCD1), any store version.
  *
  * The mod's sun shadow shader is the file Shaders/HWScripts/CryFX/ShadowMaskGen.cfx in Mods/.../FarContactShadows.pak. The game
  * compiles shader source only when it has no compiled version, and Engine/shadercache.pak holds compiled stock versions of the two
@@ -16,6 +16,9 @@
  * pass it runs their compute shader on the game's depth picture and puts the result into the game's sun shadow mask. If that is not
  * possible, the shader's own ray does the job, as in 1.2.0.
  *
+ * Since 2.1 there are also contact shadows for torches, candles and other local lights (lights_run.h, off unless LightShadows = 1 in the
+ * settings file when the game starts).
+ *
  * Since 1.2.0 it also passes the settings (KCDFarContactShadows.ini, and the "Contact Shadows" row it adds to the graphics settings)
  * to the shader while the game runs: before each sun shadow pass it writes two constant vectors of the renderer that this pass does
  * not use, and puts the old values back afterwards. If one of these parts is not found in the game's code, the shadows still work
@@ -32,7 +35,7 @@
 #include <windows.h>
 #include <d3d11.h>
 
-#define TITLE "KCDFarContactShadows 2.0"
+#define TITLE "KCDFarContactShadows 2.1"
 #define MARKER "FarContactShadows (kcd1-sss)"   /* comment in the mod's ShadowMaskGen.cfx */
 #define SOURCE "Shaders/HWScripts/CryFX/ShadowMaskGen.cfx"
 
@@ -200,18 +203,18 @@ static int page_ready(BYTE *p)
 static const BYTE PROLOGUE[14] = { 0x48,0x89,0x5c,0x24,0x10, 0x48,0x89,0x74,0x24,0x18, 0x55, 0x57, 0x41,0x54 };
 static const BYTE JMP_ABS[6] = { 0xff,0x25,0,0,0,0 };   /* jmp [rip+0], the address follows */
 
-/* put a jump to hook at fn; returns the way to the original: its first len bytes (whole, position independent instructions) + a jump back */
-static void *detour(BYTE *fn, int len, void *hook)
+/* put a jump to hook at fn; *way = the way to the original (its first len bytes: whole, position independent instructions, + a jump back), set before the game can reach the hook */
+static int detour(BYTE *fn, int len, void *hook, void **way)
 {
     BYTE *tr, *back = fn + len, jmp[32]; DWORD old, tmp; int i;
-    if (!page_ready(fn) || !(tr = VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE))) return NULL;
+    if (!page_ready(fn) || !(tr = VirtualAlloc(NULL, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE))) return 0;
     memcpy(tr, fn, len); memcpy(tr + len, JMP_ABS, 6); memcpy(tr + len + 6, &back, 8);
     FlushInstructionCache(GetCurrentProcess(), tr, 64);
     memcpy(jmp, JMP_ABS, 6); memcpy(jmp + 6, &hook, 8); for (i = 14; i < len; i++) jmp[i] = 0x90;
-    if (!VirtualProtect(fn, len, PAGE_EXECUTE_READWRITE, &old)) return NULL;
-    memcpy(fn, jmp, len);
+    if (!VirtualProtect(fn, len, PAGE_EXECUTE_READWRITE, &old)) return 0;
+    InterlockedExchangePointer(way, tr); memcpy(fn, jmp, len);
     VirtualProtect(fn, len, old, &tmp); FlushInstructionCache(GetCurrentProcess(), fn, len);
-    return tr;
+    return 1;
 }
 static int resolve(struct fn *mr)
 {
@@ -236,28 +239,32 @@ static int resolve(struct fn *mr)
     return 1;
 }
 /* ---- settings ---- */
+#define LIGHT_TEXT "; Experimental: contact shadows for torches, candles and other lights, also those without shadows of their own. 0 = off, 1 = on (after changing it to 1, start the game again).\r\nLightShadows = 0\r\n"
 static const char INI_TEXT[] =
     "; Far Contact Shadows settings. Changes in this file work at once, also while the game runs.\r\n\r\n"
     "; Off (the game's own contact shadows, about 3 m), Performance (shorter shadows, cheaper) or Quality (longer shadows).\r\n"
     "; The Contact Shadows row in the game's graphics settings writes this line.\r\n"
     "Quality = Quality\r\n\r\n"
     "; How dark the shadows are, 0 to 1.\r\nStrength = 1.0\r\n\r\n"
-    "; How thick objects count as, 0.25 to 4. Higher closes gaps in shadows, too high adds false shadows behind thin objects.\r\nThickness = 1.0\r\n";
-enum { S_STR, S_THICK, S_N };
-static const struct { const char *key; float lo, hi, def; } SET[S_N] = { { "strength", 0, 1, 1 }, { "thickness", 0.25f, 4, 1 } };
+    "; How thick objects count as, 0.25 to 4. Higher closes gaps in shadows, too high adds false shadows behind thin objects.\r\nThickness = 1.0\r\n\r\n"
+    LIGHT_TEXT;
+enum { S_STR, S_THICK, S_LIGHTS, S_LSTR, S_LLEN, S_LTHICK, S_LDIST, S_LPIX, S_LSTEPS, S_LKINDS, S_LFREE, S_LBIAS, S_LSOFT, S_LSCAT, S_N };
+static const struct { const char *key; float lo, hi, def; } SET[S_N] = { { "strength", 0, 1, 1 }, { "thickness", 0.25f, 4, 1 }, { "lightshadows", 0, 1, 0 }, { "lightstrength", 0, 1, 1 }, { "lightlength", 0.01f, 5, 0.5f }, { "lightthickness", 0.05f, 10, 1 }, { "lightdistance", 1, 200, 30 }, { "lightpixels", 0.01f, 1, 0.12f },
+    { "lightsteps", 4, 128, 32 }, { "lightkinds", 0, 7, 3 }, { "lightfree", 0, 2, 0.12f }, { "lightbias", 0, 20, 1 }, { "lightsoft", 0.5f, 10, 1 }, { "lightscatter", 0, 1, 1 } };
 static const char *const MODES[] = { "Off", "Performance", "Quality" };
 #define MODE_N 3
-static float g_set[S_N] = { 1, 1 }; static volatile int g_mode = 2;
+static float g_set[S_N]; static volatile int g_mode = 2;
 static FILETIME g_ini_time; static char g_ini[8192]; static DWORD g_ini_len;
 static void log_f(float v) { ULONGLONG m = (ULONGLONG)(v * 1000.0f + 0.5f); log_u(m / 1000); log_s("."); m %= 1000; if (m < 100) log_s("0"); if (m < 10) log_s("0"); log_u(m); }
 static int key_is(const char *p, const char *key) { while (*key) if (lower(*p++) != *key++) return 0; while (*p == ' ' || *p == '\t') p++; return *p == '='; }
 static float number(const char *p) { float v = 0, f = 0.1f; int neg = *p == '-'; if (neg) p++; while (*p >= '0' && *p <= '9') v = v * 10 + (float)(*p++ - '0'); if (*p == '.' || *p == ',') for (p++; *p >= '0' && *p <= '9'; p++, f *= 0.1f) v += f * (float)(*p - '0'); return neg ? -v : v; }
-static int ini_read(void)
+static int g_ini_big;   /* the file is longer than the buffer: read what fits, never write it back */
+static int ini_read(void)   /* 1 = read, 0 = there is no file, -1 = another program holds it at the moment */
 {
-    HANDLE h = CreateFileW(g_ini_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    g_ini_len = 0; if (h == INVALID_HANDLE_VALUE) return 0;
-    if (!ReadFile(h, g_ini, sizeof g_ini - 1, &g_ini_len, NULL)) g_ini_len = 0;
-    GetFileTime(h, NULL, NULL, &g_ini_time); CloseHandle(h); g_ini[g_ini_len] = 0;
+    HANDLE h = CreateFileW(g_ini_path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL); DWORD n = 0;
+    if (h == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_FILE_NOT_FOUND ? 0 : -1;
+    if (!ReadFile(h, g_ini, sizeof g_ini - 1, &n, NULL)) { CloseHandle(h); return -1; }
+    g_ini_big = GetFileSize(h, NULL) > n; GetFileTime(h, NULL, NULL, &g_ini_time); CloseHandle(h); g_ini_len = n; g_ini[n] = 0;
     return 1;
 }
 static void ini_write(const char *a, DWORD an, const char *b, DWORD bn, const char *c, DWORD cn)
@@ -267,19 +274,29 @@ static void ini_write(const char *a, DWORD an, const char *b, DWORD bn, const ch
     WriteFile(h, a, an, &w, NULL); if (bn) WriteFile(h, b, bn, &w, NULL); if (cn) WriteFile(h, c, cn, &w, NULL);
     GetFileTime(h, NULL, NULL, &g_ini_time); CloseHandle(h);
 }
-static void settings_load(void)
+/* add text at the end of the file, on a line of its own */
+static void ini_add(const char *t, DWORD n)
 {
-    const char *p; int i, mode = 2, k;
-    for (i = 0; i < S_N; i++) g_set[i] = SET[i].def;
-    if (!ini_read()) { ini_write(INI_TEXT, sizeof INI_TEXT - 1, NULL, 0, NULL, 0); ini_read(); }
-    for (p = g_ini; *p; ) {
+    if (g_ini_big) { LOG(log_s("KCDFarContactShadows.ini is too long: the setting is not saved")); return; }
+    if (g_ini_len && g_ini[g_ini_len - 1] != '\n') ini_write(g_ini, g_ini_len, "\r\n", 2, t, n); else ini_write(g_ini, g_ini_len, t, n, NULL, 0);
+}
+static int settings_load(void)   /* 0 = the file could not be read: the settings stay as they are, watch() tries again */
+{
+    const char *p; int i, mode = 2, k, r = ini_read(), light = 0; float v[S_N];
+    if (r < 0) return 0;
+    if (!r) { ini_write(INI_TEXT, sizeof INI_TEXT - 1, NULL, 0, NULL, 0); if (ini_read() < 1) { g_ini[0] = 0; light = 1; } }
+    for (i = 0; i < S_N; i++) v[i] = SET[i].def;
+    p = g_ini; if ((BYTE)p[0] == 0xef && (BYTE)p[1] == 0xbb && (BYTE)p[2] == 0xbf) p += 3;   /* UTF-8 mark */
+    while (*p) {
         while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
-        for (i = 0; i < S_N; i++) if (key_is(p, SET[i].key)) { const char *q = p; float v; while (*q != '=') q++; q++; while (*q == ' ' || *q == '\t') q++; v = number(q); g_set[i] = v < SET[i].lo ? SET[i].lo : v > SET[i].hi ? SET[i].hi : v; }
+        for (i = 0; i < S_N; i++) if (key_is(p, SET[i].key)) { const char *q = p; float x; while (*q != '=') q++; q++; while (*q == ' ' || *q == '\t') q++; x = number(q); v[i] = x < SET[i].lo ? SET[i].lo : x > SET[i].hi ? SET[i].hi : x; if (i == S_LIGHTS) light = 1; }
         if (key_is(p, "quality")) { const char *q = p; while (*q != '=') q++; q++; while (*q == ' ' || *q == '\t') q++; for (i = 0; i < MODE_N; i++) { for (k = 0; MODES[i][k] && lower(q[k]) == lower(MODES[i][k]); k++) ; if (!MODES[i][k]) mode = i; } }
         while (*p && *p != '\n') p++;
     }
-    g_mode = mode;
+    memcpy(g_set, v, sizeof v); g_mode = mode;
     LOG(log_s("settings: "); log_s(MODES[mode]); for (i = 0; i < S_N; i++) { log_s(", "); log_s(SET[i].key); log_s(" "); log_f(g_set[i]); });
+    if (!light) { static int once; if (!once++) ini_add("\r\n" LIGHT_TEXT, sizeof LIGHT_TEXT + 1); }   /* a file from an older version: add the new switch */
+    return 1;
 }
 static void save_mode(int mode)   /* rewrite the Quality line, keep the rest of the file */
 {
@@ -287,7 +304,8 @@ static void save_mode(int mode)   /* rewrite the Quality line, keep the rest of 
     for (j = 0; k[j]; j++) line[n++] = k[j];
     for (j = 0; t[j]; j++) line[n++] = t[j];
     line[n++] = '\r'; line[n++] = '\n';
-    ini_read();
+    if ((j = ini_read()) == 0) { ini_write(INI_TEXT, sizeof INI_TEXT - 1, NULL, 0, NULL, 0); j = ini_read(); }
+    if (j < 1 || g_ini_big) { LOG(log_s(j < 1 ? "KCDFarContactShadows.ini cannot be read: the setting is not saved" : "KCDFarContactShadows.ini is too long: the setting is not saved")); return; }
     while (i < g_ini_len) {
         DWORD b = i; while (g_ini[b] == ' ' || g_ini[b] == '\t') b++;
         for (e = i; e < g_ini_len && g_ini[e] != '\n'; e++) ;
@@ -295,7 +313,7 @@ static void save_mode(int mode)   /* rewrite the Quality line, keep the rest of 
         if (key_is(g_ini + b, "quality")) { ini_write(g_ini, i, line, n, g_ini + e, g_ini_len - e); return; }
         i = e;
     }
-    ini_write(g_ini, g_ini_len, line, n, NULL, 0);
+    ini_add(line, n);
 }
 
 /* ---- the sun shadow pass: one call per cascade ---- */
@@ -370,7 +388,7 @@ static void pass_install(void)
         last = f.p; if (slots_from(&f, &v)) { if (!callers || v != g_slots) callers++; g_slots = v; }
     }
     if (fit != 1 || callers != 1) { LOG(log_s("sun shadow pass not recognised ("); log_u((ULONGLONG)fit); log_s(", "); log_u((ULONGLONG)callers); log_s("): the shadows work with their default settings")); g_slots = 0; return; }
-    if (!(g_pass = (pass_t)detour(pass.p, sizeof PASS_PROLOGUE, (void *)hook_pass))) { LOG(log_s("sun shadow pass: cannot install, default settings")); return; }
+    if (!detour(pass.p, sizeof PASS_PROLOGUE, (void *)hook_pass, (void **)&g_pass)) { LOG(log_s("sun shadow pass: cannot install, default settings")); return; }
     LOG(log_s("live settings: sun shadow pass at +"); log_x((ULONG_PTR)(pass.p - g_base)); log_s(", constants at renderer+"); log_x(g_slots));
 }
 
@@ -493,18 +511,21 @@ static void menu_install(void)
     VirtualProtect(vt + 1, 16, old, &tmp);
     LOG(log_s("menu functions: table at +"); log_x((ULONG_PTR)((BYTE *)vt - g_base)); log_s(", +"); log_x((ULONG_PTR)((BYTE *)g_xmlfile - g_base)); log_s(" and +"); log_x((ULONG_PTR)((BYTE *)g_xmlbuf - g_base)));
 }
+#include "lights_run.h"
 /* follow the ini file and the menu row while the game runs */
 static void watch(void)
 {
+    int nls = 0;
     WIN32_FILE_ATTRIBUTE_DATA fa; int v; char num[2] = { 0, 0 };
     for (;;) {
-        Sleep(250);
+        Sleep(250); if (g_lnew != nls) { nls = g_lnew; lights_apply(0); }
         if (g_cv && (v = CVAR_INT(g_cv)) != g_cv_last) {
             g_cv_last = v; if (v < 0 || v > 2) continue;
             if (v != g_mode) { g_mode = v; LOG(log_s("graphics settings: "); log_s(MODES[v])); save_mode(v); }
         }
         if (GetFileAttributesExW(g_ini_path, GetFileExInfoStandard, &fa) && CompareFileTime(&fa.ftLastWriteTime, &g_ini_time)) {
-            settings_load(); num[0] = (char)('0' + (g_mode > 2 ? 2 : g_mode));
+            if (!settings_load()) continue;
+            lights_apply(1); num[0] = (char)('0' + (g_mode > 2 ? 2 : g_mode));
             if (g_cv && CVAR_INT(g_cv) != num[0] - '0') ((forceset_t)VT(g_cv, 10))(g_cv, num);
             if (g_cv) g_cv_last = CVAR_INT(g_cv);
         }
@@ -521,11 +542,13 @@ static DWORD WINAPI worker(LPVOID arg)
     LOG(log_s("WHGame.dll build "); log_x(nt->FileHeader.TimeDateStamp); log_s(", image "); log_x(nt->OptionalHeader.SizeOfImage));
     if (!g_text || !resolve(&mr)) { LOG(log_s("this build of the game is not supported: nothing changed, normal sun shadows")); return 0; }
     /* the shader file first: everything after it is optional */
-    if (!(g_mropen = (mropen_t)detour(mr.p, sizeof PROLOGUE, (void *)hook_mropen))) { LOG(log_s("cannot install: nothing changed")); return 0; }
+    if (!detour(mr.p, sizeof PROLOGUE, (void *)hook_mropen, (void **)&g_mropen)) { LOG(log_s("cannot install: nothing changed")); return 0; }
     LOG(log_s("ready: mrOpen at WHGame.dll+"); log_x((ULONG_PTR)(mr.p - g_base)); log_s(", advance loader at +"); log_x((ULONG_PTR)(g_preload.p - g_base)); log_s(", file system at +"); log_x((ULONG_PTR)((BYTE *)g_pak - g_base)));
-    settings_load();
+    for (i = 0; i < S_N; i++) g_set[i] = SET[i].def;
+    for (i = 0; i < 20 && !settings_load(); i++) Sleep(50);
     menu_install();
     pass_install();
+    if (g_set[S_LIGHTS] > 0.5f) lights_install();
     watch();
     return 0;
 }

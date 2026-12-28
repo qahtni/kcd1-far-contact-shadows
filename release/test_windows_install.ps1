@@ -31,6 +31,12 @@ try {
   Check 'mod_order.txt gets the line, foreign dinput8.dll kept' ($RC -eq 0 -and ((Get-Content "$g\Mods\mod_order.txt") -join ',') -eq 'A,B,FarContactShadows' -and (Get-Content "$g\Bin\Win64\dinput8.dll") -eq 'other')
   Run "$Pkg\Uninstall-Windows.bat" $g
   Check 'uninstall leaves the loader for another plugin' ($RC -eq 0 -and (Test-Path "$g\Bin\Win64\version.dll") -and ((Get-Content "$g\Mods\mod_order.txt") -join ',') -eq 'A,B')
+  $g = "$T\lf"; Game $g; New-Item -ItemType Directory "$g\Mods" | Out-Null; [IO.File]::WriteAllText("$g\Mods\mod_order.txt", "A & B (x)`nFarContactShadows`nC"); Run $In $g
+  Check 'mod_order.txt with Linux line ends: listed once' ($RC -eq 0 -and @((Get-Content "$g\Mods\mod_order.txt") -eq 'FarContactShadows').Count -eq 1)
+  Run "$g\FarContactShadows-Uninstall.bat"; Check '  and the uninstaller takes only its own line out' (((Get-Content "$g\Mods\mod_order.txt") -join ',') -eq 'A & B (x),C')
+  $g = "$T\two"; Game $g; New-Item -ItemType Directory -Force "$g\Mods\Old one\Data" | Out-Null; Set-Content "$g\Mods\Old one\Data\FarContactShadows.pak" old; Copy-Item -Recurse $Pkg "$g\Mods\FCS new"; Run "$g\Mods\FCS new\Install-Windows.bat" $g
+  Check 'unpacked in Mods next to an older copy: refuses and names it' ($RC -eq 1 -and $Out -match 'Mods\\Old one' -and -not (Test-Path "$g\Bin\Win64\$asi"))
+  Remove-Item -Recurse "$g\Mods\Old one"; Run "$g\Mods\FCS new\Install-Windows.bat" $g; Check '  without the older copy: installs' ($RC -eq 0 -and (Test-Path "$g\Bin\Win64\$asi"))
   'Update from 1.0.2:'
   $g = "$T\old"; Game $g 'Bin\Win64' 226262161; Sparse "$g\Engine\shadercache.pak.original" 226389373; Run $In $g
   Check 'original cache back' ($RC -eq 0 -and (Size "$g\Engine\shadercache.pak") -eq 226389373 -and -not (Test-Path "$g\Engine\shadercache.pak.original"))

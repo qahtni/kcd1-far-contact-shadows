@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Far Contact Shadows 2.0 - uninstaller for Windows (Steam, GOG, Epic, Xbox app).
+rem Far Contact Shadows 2.1 - uninstaller for Windows (Steam, GOG, Epic, Xbox app).
 rem Works from the game folder (the installer leaves a copy there as FarContactShadows-Uninstall.bat),
 rem from Mods\FarContactShadows, or from the extracted archive anywhere else (it then finds the game
 rem the same way the installer does; or drag the game folder onto this file).
@@ -21,7 +21,7 @@ set "SELF=%~dp0"
 set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
 set "SELFDEL="
-echo Far Contact Shadows 2.0 - uninstall
+echo Far Contact Shadows 2.1 - uninstall
 call :findgame
 if not defined GAME call :askgame
 if not defined GAME goto :nogame
@@ -84,7 +84,7 @@ set "D=%~1"
 set "N=%~nx1"
 if defined VORTEX (echo "Mods\%N%" was installed by Vortex: remove the mod in Vortex now.& exit /b)
 if not exist "%MODS%\mod_order.txt" goto :rmmod
-findstr /v /x /i /l /c:"%N%" "%MODS%\mod_order.txt" > "%MODS%\mod_order.txt.fcs-tmp"
+> "%MODS%\mod_order.txt.fcs-tmp" (for /f "usebackq eol=| delims=" %%L in ("%MODS%\mod_order.txt") do if /i not "%%L"=="%N%" echo(%%L)
 move /y "%MODS%\mod_order.txt.fcs-tmp" "%MODS%\mod_order.txt" >nul && echo mod_order.txt: removed "%N%".
 :rmmod
 if /i "%D%"=="%SELF%" (set "SELFDEL=1" & echo "Mods\%N%" gets deleted after you press a key.& exit /b)

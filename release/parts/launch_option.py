@@ -203,7 +203,7 @@ def edit(path, mode):
     nl = "\r\n" if "\r\n" in s else "\n"
     apps, app, lo = find_opts(s)
     if apps is None:
-        return False, "no Steam app settings in this file, left alone"
+        return None, "no Steam app settings in this file, left alone"
     old = lo.value if lo else ""
     if mode == "remove":
         new = remove_value(old)
@@ -268,7 +268,7 @@ def main():
     if len(sys.argv) < 3 or sys.argv[1] not in ("add", "remove", "suggest"):
         print("usage: launch_option.py add|remove|suggest localconfig.vdf...")
         return 2
-    ok = True
+    ok, seen = True, sys.argv[1] == "remove"
     for p in sys.argv[2:]:
         try:
             good, msg = edit(p, sys.argv[1])
@@ -276,10 +276,11 @@ def main():
             good, msg = False, "could not read or write it (%s), left alone" % e
         user = os.path.basename(os.path.dirname(os.path.dirname(os.path.abspath(p))))
         print(msg if sys.argv[1] == "suggest" else "  Steam user %s: %s" % (user, msg))
-        ok = ok and good
+        if good is not None:   # None = an account without app settings: nothing to do there
+            ok, seen = ok and good, True
         if sys.argv[1] == "suggest":
             break
-    return 0 if ok else 1
+    return 0 if ok and seen else 1
 
 
 if __name__ == "__main__":

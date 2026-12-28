@@ -93,7 +93,7 @@ wait_steam_closed() {  # 0 = Steam is closed now, 1 = the user skipped or nobody
     echo "Close Steam now: Steam menu > Exit (Desktop Mode: right-click the Steam icon in the taskbar > Exit Steam)."
     read -r -p "Press Enter when Steam is closed, or type S and press Enter to skip this step: " a || return 1
     case $a in s|S) return 1;; esac
-    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do steam_running || break; read -r -t 1 _ < /dev/null; done
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do steam_running || break; sleep 1; done
   done
   return 0
 }
@@ -106,6 +106,6 @@ prefix_busy() {  # is a wineserver of this prefix still alive? (it rewrites user
 }
 wait_prefix() {
   local i
-  for i in 1 2 3 4 5 6 7 8 9 10; do prefix_busy "$1" || return 0; read -r -t 1 _ < /dev/null; done
+  for i in 1 2 3 4 5 6 7 8 9 10; do prefix_busy "$1" || return 0; sleep 1; done
   prefix_busy "$1" && die "Proton is still running for this game. Wait a few seconds and run this again."
 }

@@ -29,9 +29,15 @@ home; steam; touch "$T/fake/game"; run "$I"; check "game running: refuses" '[ $R
 home; steam; echo other > "$G/Bin/Win64/version.dll"; run "$I"; check "foreign version.dll kept" '[ $RC = 0 ] && [ "$(cat "$G/Bin/Win64/version.dll")" = other ]'
 home; steam; mkdir -p "$G/Mods"; printf 'A\r\nB' > "$G/Mods/mod_order.txt"; echo x > "$G/Bin/Win64/KCDPerf.asi"; run "$I"
 check "mod_order.txt gets the line" '[ "$(tr -d "\r" < "$G/Mods/mod_order.txt" | tr "\n" ,)" = "A,B,FarContactShadows," ]'
-run "$G/FarContactShadows-Uninstall.sh"; check "uninstall leaves the loader for another plugin" '[ $RC = 0 ] && [ -e "$G/Bin/Win64/version.dll" ] && grep -q "version=n,b" "$LC" && [ "$(tr -d "\r" < "$G/Mods/mod_order.txt" | tr "\n" ,)" = "A,B" ]'
+run "$G/FarContactShadows-Uninstall.sh"; check "uninstall leaves the loader for another plugin" '[ $RC = 0 ] && [ -e "$G/Bin/Win64/version.dll" ] && grep -q "version=n,b" "$LC" && [ "$(tr -d "\r" < "$G/Mods/mod_order.txt" | tr "\n" ,)" = "A,B," ]'
 
 echo "Other stores:"
+home; steam; mkdir -p "$G/Mods"; printf 'FarContactShadows\nB\nA' > "$G/Mods/mod_order.txt"; run "$I"; check "mod_order.txt with Linux line ends: listed once" '[ $(grep -c FarContact "$G/Mods/mod_order.txt") = 1 ]'
+run "$G/FarContactShadows-Uninstall.sh"; echo C >> "$G/Mods/mod_order.txt"; check "  after the uninstall another line can follow" '[ "$(tr -d "\r" < "$G/Mods/mod_order.txt" | tr "\n" ,)" = "B,A,C," ]'
+home; steam; mkdir -p "$G/Mods/Old one/Data"; echo old > "$G/Mods/Old one/Data/FarContactShadows.pak"; cp -r "$PKG" "$G/Mods/FCS new"; run "$G/Mods/FCS new/Install-Linux-SteamDeck.sh"
+check "unpacked in Mods next to an older copy: refuses and names it" '[ $RC = 1 ] && grep -q "Mods/Old one" "$T/out" && [ ! -e "$G/Bin/Win64/KCDFarContactShadows.asi" ]'
+rm -r "$G/Mods/Old one"; run "$G/Mods/FCS new/Install-Linux-SteamDeck.sh"; check "  without the older copy: installs" '[ $RC = 0 ] && has "$G/Bin/Win64"'
+home; steam; mkdir -p "$ST/userdata/222/config"; printf '"UserLocalConfigStore"\n{\n}\n' > "$ST/userdata/222/config/localconfig.vdf"; run "$I"; check "second Steam account without settings: the first one is enough" '[ $RC = 0 ] && grep -q version=n,b "$LC" && ! grep -qi "not added" "$T/out"'
 home; G="$H/Games/Heroic/Kingdom Come Deliverance"; game "$G" bin/Win64; run "$I"; check "GOG in ~/Games, lower-case bin" '[ $RC = 0 ] && has "$G/bin/Win64" && [ ! -e "$G/Bin" ] && grep -q "WINEDLLOVERRIDES with the value" "$T/out"'
 run "$G/FarContactShadows-Uninstall.sh"; check "  and uninstall" '[ $RC = 0 ] && [ ! -e "$G/bin/Win64/version.dll" ]'
 home; G="$T/two"; rm -rf "$G"; game "$G" bin/Win64MasterMasterEpicPGO; mkdir -p "$G/bin/Win64"; cp "$G/bin/Win64MasterMasterEpicPGO/KingdomCome.exe" "$G/bin/Win64/"

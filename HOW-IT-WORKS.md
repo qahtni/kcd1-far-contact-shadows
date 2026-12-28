@@ -1,6 +1,6 @@
 # How it works
 
-This page describes version 2.0, for Kingdom Come: Deliverance 1.9.8 (Steam build 22623230).
+This page describes version 2.1, for Kingdom Come: Deliverance 1.9.8 (Steam build 22623230).
 
 ## Why the game's own contact shadows stop at about 3 m
 
@@ -25,7 +25,7 @@ The method is [Bend Studio's screen space shadows](https://www.bendstudio.com/bl
 4. **Soft ends.** Within the first 4 pixels a single blocking pixel gives full shadow, so contact points stay dark. Beyond them the result is the average of 4 groups of samples, and the last 8 samples fade out.
 5. **Into the picture.** A full-screen draw puts the result into the game's sun shadow mask. The darker value wins, so the game's normal shadows stay as they are.
 
-Shadows reach over the whole view and fade out between 2.5 and 4 km. Pixels that are sky, turned away from the sun or already in full shadow are skipped.
+Shadows reach over the whole view and fade out between 2.5 and 4 km. The sky is skipped, and surfaces turned away from the sun get no contact shadow, because the sun does not reach them anyway.
 
 Their length is counted in pixels of the render resolution. With DLSS or FSR upscaling the picture is rendered smaller, so the same number of pixels covers more of it.
 
@@ -38,6 +38,16 @@ The compiled shaders are part of the plugin, because Proton's shader compiler ca
 - **Hanging cloth** (tents, awnings, laundry, curtains) is a thin sheet that the sun shines through, so its folds and seams would cause dark wedges.
   - It never casts a contact shadow, and gets none where the sun shines through it from behind. The sunlit side gets them as usual.
   - It is recognised by its material values: translucent, with the translucency colour of one of the game's cloth presets. Where plants share a preset, the specular value decides. Seams blended over the cloth are included.
+
+## Torches, candles and other local lights (experimental, off by default)
+
+With `LightShadows = 1` in the settings file, other lights get contact shadows as well.
+
+- **Where.** The game computes all local lights in one compute shader, `TiledDeferredShadingCS`. While the switch is on, the plugin gives the game a copy of it with one addition: before a light is added to a pixel, a short ray goes from the pixel toward that light through the depth picture. If something is in the way, that light gets darker there.
+- **Which lights.** Point lights and spotlights, both with and without a shadow map of their own. Lights without one gain the most, for example the candles on a desk. Area lights and the engine's ambient fill lights are left out.
+- **How far.** The ray is up to 0.5 m long and takes up to 32 steps. The shadows fade out toward 30 m from the camera.
+- **Which shader.** `Engine/shadercache.pak` holds 28 compiled variants of it. The plugin recognises 25 by their checksum and has a changed copy of each. It leaves anything else alone, for example the 3 variants of the engine's experimental full GI mode (`e_svoTI_IntegrationMode 2`).
+- **Off means off.** If the switch is off when the game starts, the plugin does not hook the creation of shaders at all. That is why turning it on for the first time needs a restart.
 
 ## Why it needs a plugin and a shader
 
@@ -63,7 +73,7 @@ The plugin holds no addresses. It finds each function through a text that only t
 
 ## Fallback
 
-If the graphics device or the game's pictures are not where the plugin expects them, the changed `ShadowMaskGen.cfx` draws the contact shadows itself: 24 steps toward the sun (12 for Performance), over 6 % of the distance to the camera, in every cascade. For Quality one more pass covers what lies past the last cascade. These shadows are coarser. The log then says `using the shader's ray`.
+If the graphics device or the game's pictures are not where the plugin expects them, the changed `ShadowMaskGen.cfx` draws the contact shadows itself: 24 steps toward the sun (12 for Performance), over 6 % of the distance to the camera, in every cascade. For Quality one more pass covers what lies past the last cascade. These shadows are coarser. The log then says `using the shader's ray`. If the pictures were missing only for a while, the plugin tries again after a pause.
 
 ## Proton / Steam Deck
 

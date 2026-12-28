@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Builds Far Contact Shadows from your own copy of Kingdom Come: Deliverance (made for 1.9.8).
 # The repo holds no game files: the stock shader and shader cache are read from the game's paks.
-# Needs python3, 7z (p7zip), mingw-w64 and two files of Ultimate ASI Loader v10.0.2 (MIT): dinput8.dll from
+# Needs python3, 7z (p7zip), mingw-w64, wine, fxc_lite.exe (built from tools/compat/fxc_lite.c) and two files of Ultimate ASI Loader v10.0.2 (MIT): dinput8.dll from
 # Ultimate-ASI-Loader-NoPDB_x64.zip and LICENSE (https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/tag/v10.0.2).
-# usage: UAL_DLL=dinput8.dll UAL_LICENSE=LICENSE ./build.sh /path/to/KingdomComeDeliverance [BUILD_DIR]   (default: ./build)
+# usage: FXC=fxc_lite.exe UAL_DLL=dinput8.dll UAL_LICENSE=LICENSE ./build.sh /path/to/KingdomComeDeliverance [BUILD_DIR]   (default: ./build)
 set -euo pipefail
-VERSION=2.0
+VERSION=2.1
 GAME=${1:?usage: ./build.sh /path/to/KingdomComeDeliverance [BUILD_DIR]}
 HERE=$(cd "$(dirname "$0")" && pwd)
 B=${2:-$HERE/build}
@@ -34,13 +34,15 @@ python3 -I "$HERE/src/make_far.py" "$B/live/src/ShadowMaskGen.cfx" "$B/mod"
 cp "$B/live/FarContactShadows/mod.manifest" "$B/mod/FarContactShadows/"
 
 # 3. The plugin: makes the game compile the mod's shader instead of using its stock one, and draws the contact shadows (src/bend,
-#    compiled shaders included; src/bend/build_bend.sh makes them again).
+#    compiled shaders included; src/bend/build_bend.sh makes them again). The shaders for torches and other local lights hold the game's
+#    own code, so they are made here from your copy of the game (about a minute).
+python3 "$HERE/src/lights/build_lights.py" "$GAME" "${FXC:?fxc_lite.exe, built from tools/compat/fxc_lite.c}" "$B/lights"
 "$HERE/src/build_plugin.sh" > /dev/null
 
 # 4. The release archive.
 "$HERE/release/build_release.sh" "$B" "$VERSION" "${UAL_DLL:?dinput8.dll of Ultimate ASI Loader v10.0.2}" "${UAL_LICENSE:?its LICENSE file}"
 
-# Compare with the 2.0 build (game 1.9.8, Steam build 22623230).
+# Compare with the 2.1 build (game 1.9.8, Steam build 22623230).
 check() {
     local got; got=$(sha256sum "$2" | cut -d' ' -f1)
     if [ "$got" = "$3" ]; then echo "  $1: matches release $VERSION"; else echo "  $1: differs from release $VERSION ($got)"; fi

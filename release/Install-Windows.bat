@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Far Contact Shadows 2.0 - installer for Windows (Steam, GOG, Epic, Xbox app).
+rem Far Contact Shadows 2.1 - installer for Windows (Steam, GOG, Epic, Xbox app).
 rem Double-click it in the extracted archive, wherever that is (Downloads, Mods\FarContactShadows, ...).
 rem It finds the game itself: in the folder around it (Mods\<mod>), else in every Steam library, else
 rem where GOG, Epic or the Xbox app installed it. If it finds nothing it asks. To pick a folder
@@ -26,7 +26,7 @@ set "SELF=%~dp0"
 set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
 set "COPIED="
-echo Far Contact Shadows 2.0 - install
+echo Far Contact Shadows 2.1 - install
 call :findgame
 if not defined GAME call :askgame
 if not defined GAME goto :nogame
@@ -45,10 +45,15 @@ call :size "%SELF%\install\version.dll" SZ
 if not "%SZ%"=="%UAL_SIZE%" (set "ERR=install\version.dll is damaged. Download the mod again." & goto :fail)
 
 rem 1. Mod files
-set "MODDIR="
+set "MODDIR=" & set "INMODS=" & set "OTHER="
 for %%I in ("%SELF%\..") do if /i "%%~fI"=="%MODS%" set "MODDIR=%SELF%"
-if defined MODDIR goto :modready
-for /d %%D in ("%MODS%\*") do if not defined MODDIR if exist "%%~fD\Data\FarContactShadows.pak" set "MODDIR=%%~fD"
+if defined MODDIR set "INMODS=1"
+for /d %%D in ("%MODS%\*") do if exist "%%~fD\Data\FarContactShadows.pak" call :modcopy "%%~fD"
+if not defined OTHER goto :onecopy
+set "ERR=There is another copy of this mod in Mods\%OTHER%. Delete that folder (or remove it in Vortex), then run this again."
+goto :fail
+:onecopy
+if defined INMODS goto :modready
 if defined MODDIR findstr /m /i /l /c:"FarContactShadows.pak" "%MODS%\vortex.deployment*.json" >nul 2>&1 && goto :modready
 if not defined MODDIR set "MODDIR=%MODS%\FarContactShadows"
 if not exist "%MODDIR%\Data" mkdir "%MODDIR%\Data" 2>nul
@@ -63,7 +68,9 @@ if defined COPIED (echo Mod files: copied to "Mods\%NAME%".) else echo Mod files
 rem 2. mod_order.txt (when it exists, the game loads only the mods listed in it)
 set "MO=%MODS%\mod_order.txt"
 if not exist "%MO%" (echo mod_order.txt: not present, nothing to add.& goto :plugin)
-findstr /x /i /l /c:"%NAME%" "%MO%" >nul && (echo mod_order.txt: already lists the mod.& goto :plugin)
+set "LISTED="
+for /f "usebackq eol=| delims=" %%L in ("%MO%") do if /i "%%L"=="%NAME%" set "LISTED=1"
+if defined LISTED (echo mod_order.txt: already lists the mod.& goto :plugin)
 > "%MO%.fcs-tmp" (for /f "usebackq eol=| delims=" %%L in ("%MO%") do echo(%%L)
 >> "%MO%.fcs-tmp" echo(%NAME%
 move /y "%MO%.fcs-tmp" "%MO%" >nul || (set "ERR=Could not add the mod to Mods\mod_order.txt." & goto :fail)
@@ -112,6 +119,10 @@ exit /b
 :copyfail
 set "ERR=Could not copy into the game folder (no permission?). Try right-click, Run as administrator. Xbox app: the game folder must be open for changes (right-click the game, Manage, Files)."
 goto :fail
+:modcopy
+if not defined MODDIR (set "MODDIR=%~1" & exit /b)
+if /i not "%~1"=="%MODDIR%" set "OTHER=%~nx1"
+exit /b
 :nogame
 set "ERR=No Kingdom Come: Deliverance in that folder. It is the folder that holds Bin, Data and Engine."
 goto :fail

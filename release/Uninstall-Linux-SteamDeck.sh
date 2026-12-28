@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Far Contact Shadows 2.0 - uninstaller for Steam Deck / Linux (Proton).
+# Far Contact Shadows 2.1 - uninstaller for Steam Deck / Linux (Proton).
 #   bash FarContactShadows-Uninstall.sh [game folder]
 # Works from the game folder (the installer leaves a copy there as FarContactShadows-Uninstall.sh),
 # from Mods/FarContactShadows, or from the extracted archive anywhere else (it then finds the game
@@ -23,7 +23,7 @@ die() { echo; echo "ERROR: $*"; exit 1; }
 @COMMON_SH@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "Far Contact Shadows 2.0 - uninstall"
+echo "Far Contact Shadows 2.1 - uninstall"
 pick_game "$@"
 pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
 
@@ -63,7 +63,7 @@ for pak in "$MODS"/*/Data/FarContactShadows.pak; do
     continue
   fi
   if [ -n "$MO" ]; then
-    tr -d '\r' < "$MO" | awk -v n="$N" 'tolower($0) != tolower(n) && $0 != "" { printf "%s%s", (c++ ? "\r\n" : ""), $0 }' > "$MO.fcs-tmp" &&
+    tr -d '\r' < "$MO" | awk -v n="$N" 'tolower($0) != tolower(n) && $0 != "" { printf "%s\r\n", $0 }' > "$MO.fcs-tmp" &&
       mv -f "$MO.fcs-tmp" "$MO" && echo "mod_order.txt: removed $N."
   fi
   rm -rf -- "$D" && echo "Deleted Mods/$N."

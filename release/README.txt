@@ -1,4 +1,4 @@
-FAR CONTACT SHADOWS 2.0
+FAR CONTACT SHADOWS 2.1
 Expanded Screen Space Shadows
 Kingdom Come: Deliverance (1.9.8)
 Author: mrtaxerman
@@ -74,9 +74,13 @@ Shadows): Off, Performance or Quality. It applies at once.
 - Performance: shadows up to 60 pixels long.
 - Quality: shadows up to 124 pixels long.
 Strength and thickness are in KCDFarContactShadows.ini next to KingdomCome.exe
-(made at the first start). You can edit it while the game runs. Delete it to get
-the defaults back. Length, Foliage, Softness and EdgeFade from 1.2.0 have no
-effect any more.
+(made at the first start). You can edit it while the game runs. To get the
+defaults back, delete it and start the game again. Length, Foliage, Softness and
+EdgeFade from 1.2.0 have no effect any more.
+Experimental, off by default: LightShadows = 1 gives torches, candles and other
+point lights and spotlights contact shadows too, also lights without shadows of
+their own. Start the game again after changing it to 1. Not tested much yet:
+please report what looks wrong.
 
 DOES IT WORK?
 The first start after installing builds the new shadow shader once. Then open
@@ -110,6 +114,16 @@ GOOD TO KNOW
   mod.
 
 CHANGES
+2.1
+- New, off by default: contact shadows for torches, candles and other lights
+  (LightShadows in the settings file, see SETTINGS).
+- Fixed: settings could be lost if another program had the settings file open.
+  Files saved with a UTF-8 mark are read correctly.
+- Fixed: after a longer interruption the shadows stayed in the simpler fallback
+  until the next start of the game.
+- Installers: a second copy of the mod in Mods is reported, the Linux installer
+  really waits for Steam and the game to close, and mod_order.txt with Linux
+  line ends no longer gets the mod twice.
 2.0
 - New shadow method, by Bend Studio (Days Gone). It checks every pixel on the
   way to the sun: finer and more complete shadows, no gaps.

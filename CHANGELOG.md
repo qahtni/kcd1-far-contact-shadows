@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1 (2026-12-28)
+- New, experimental and off by default: contact shadows for torches, candles and other point lights and spotlights, also for lights that have no shadows of their own. Set `LightShadows = 1` in `KCDFarContactShadows.ini` and start the game again. Not tested much yet, cost not measured.
+- Fixed: settings in `KCDFarContactShadows.ini` could be replaced by the defaults if another program had the file open at that moment. Files with a UTF-8 mark or without a line break at the end are read and extended correctly, and very long files are never rewritten.
+- Fixed: if the new shadow method could not draw for a while, the simpler fallback stayed until the next start of the game. The plugin now tries again.
+- Fixed: a possible crash at the start, if the game used a function in the moment the plugin hooked it.
+- Installers: a second copy of the mod in `Mods` is reported instead of leaving both active. The Linux installer really waits for Steam and the game to close, and handles several Steam accounts. A `mod_order.txt` with Linux line ends no longer gets the mod twice.
+- The sun shadow shader is the same as in 2.0.
+
 ## 2.0 (2026-12-26)
 - The contact shadows are now drawn with Bend Studio's method from Days Gone (Apache 2.0). It checks every pixel on the way to the sun instead of 12 or 24 points: finer and more complete shadows, no gaps.
 - They cover the whole view instead of ending with the last sun shadow cascade at about 250 m, and fade out between 2.5 and 4 km.
