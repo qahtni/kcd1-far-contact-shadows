@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.1.1 (not released)
+## 2.1.1 (2026-12-30)
 - Fixed: Reset on the graphics settings page now also resets the Contact Shadows row (to Quality).
 - Fixed: the row was missing when another mod had added rows to the same page first.
 - Fixed: possible crashes while the plugin starts, alone or next to other plugins that hook the same functions. A second copy of the plugin now does nothing instead of running twice.
