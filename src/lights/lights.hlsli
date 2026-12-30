@@ -5,12 +5,12 @@ static const float4 FCS_L[4] = {
 	float4(0.12, 32, 3, 0.12),    // longest ray as part of the picture height, steps, kinds of lights (1 = with shadow map, 2 = without, 4 = area lights), free space around the light in m
 	float4(1, 1, 1, 0),           // bias factor, how early the shadow fades out along the ray, scatter 0-1, debug view
 	float4(7312.0625, 1370.125, 4711.25, 815.5) };
-float FcsLocalShadow(uint z0, uint2 pixel, float3 pos, float3 normal, float3 toLight, float linearZ, bool area)
+float FcsLocalShadow(uint z0, uint2 pixel, float3 pos, float3 normal, float3 toLight, float linearZ)
 {
 	const float4 a = FCS_L[z0], b = FCS_L[z0 + 1], c = FCS_L[z0 + 2];
 	const float farZ = PS_NearFarClipDist.y, depth = linearZ * farZ;
 	float dist = length(toLight);
-	float len = area ? a.y : min(a.y, dist - b.w);
+	float len = min(a.y, dist - b.w);
 	float fade = saturate((a.w - depth) / (a.w * 0.25));
 	[branch] if (len <= 0.01 || fade <= 0) return 1;
 	// camera space from the frustum corners the shader already has: position = (TL + u * X + v * Y) * z

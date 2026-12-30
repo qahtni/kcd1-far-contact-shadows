@@ -1,6 +1,6 @@
 # How it works
 
-This page describes version 2.1, for Kingdom Come: Deliverance 1.9.8 (Steam build 22623230).
+This page describes version 2.1.1, for Kingdom Come: Deliverance 1.9.8 (Steam build 22623230).
 
 ## Why the game's own contact shadows stop at about 3 m
 

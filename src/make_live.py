@@ -13,6 +13,8 @@ Writes OUT_DIR/src/ShadowMaskGen.cfx (CRLF) and OUT_DIR/FarContactShadows/{mod.m
 import os, sys, zipfile
 src, manifest, out = sys.argv[1:4]
 opts = dict(a.split('=', 1) for a in sys.argv[4:])
+unknown = {a.split('=', 1)[0] for a in sys.argv[4:]} - set('dev slota slotb'.split())
+assert not unknown, ('unknown options', unknown)
 sa, sb, dev = opts.get('slota', '7'), opts.get('slotb', '8'), opts.get('dev') == '1'
 s = open(src, 'rb').read().decode('ascii').replace('\r\n', '\n')
 

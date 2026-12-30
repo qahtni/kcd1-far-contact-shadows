@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.1 (not released)
+- Fixed: Reset on the graphics settings page now also resets the Contact Shadows row (to Quality).
+- Fixed: the row was missing when another mod had added rows to the same page first.
+- Fixed: possible crashes while the plugin starts, alone or next to other plugins that hook the same functions. A second copy of the plugin now does nothing instead of running twice.
+- Fixed: a choice made in the menu while another program has `KCDFarContactShadows.ini` open is saved later instead of getting lost. Files saved as UTF-16 are read, and `on` / `off` work as values.
+- Fixed: thin things such as ropes cast shadows that were too thick in the first pixels of each block of 64.
+- Fixed: at the Low shadow setting the shadows are off also when the menu row could not be added.
+- Installers: Kingdom Come: Deliverance II is refused. Folders with special letters, percent signs or links work. A wrong folder given to the Windows installer no longer installs the mod into another copy of the game. The loader stays when a plugin in a subfolder still needs it. Steam is also found from another administrator account.
+- Fixed: a setting changed in the file at the same moment as a choice in the menu could be lost, and a full disk could leave an incomplete settings file.
+- Fixed: without the mod's own files in Mods (only the plugin installed) the game's shadows stay as they are. Views with a single sun shadow cascade get contact shadows too.
+- Uninstallers: they delete only the files of this mod. A folder in Mods that also holds other files stays. Another version.dll of the same size is not replaced.
+- Source: the work that all my KCD1 plugins share is in files of its own (`src/kcd_*.h`).
+
 ## 2.1 (2026-12-28)
 - New, experimental and off by default: contact shadows for torches, candles and other point lights and spotlights, also for lights that have no shadows of their own. Set `LightShadows = 1` in `KCDFarContactShadows.ini` and start the game again. Not tested much yet, cost not measured.
 - Fixed: settings in `KCDFarContactShadows.ini` could be replaced by the defaults if another program had the file open at that moment. Files with a UTF-8 mark or without a line break at the end are read and extended correctly, and very long files are never rewritten.

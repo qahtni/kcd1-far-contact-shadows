@@ -8,22 +8,24 @@
 # .bat/README get CRLF; .sh stay LF and executable.
 # usage: release/build_release.sh BUILD_DIR VERSION UAL_DLL UAL_LICENSE
 set -euo pipefail
-B=$(cd "$1" && pwd); V=$2; UAL=$(realpath "$3"); LIC=$(realpath "$4")
-R=$(cd "$(dirname "$0")" && pwd); ASI=$R/../src/out/KCDFarContactShadows.asi
+B=$(cd "$1" && pwd -P); V=$2; UAL=$(realpath "$3"); LIC=$(realpath "$4")
+R=$(cd "$(dirname "$0")" && pwd -P); ASI=$R/../src/out/KCDFarContactShadows.asi
 [ "$(sha256sum "$UAL" | cut -d' ' -f1)" = 57ec56390c92a18b82f58855e63c93985e254d1e29d5f75cbc28dc08f96c8a12 ] ||
   { echo "$UAL is not dinput8.dll of Ultimate ASI Loader v10.0.2 (x64)"; exit 1; }
+[ "$B" != "$(dirname "$R")" ] || { echo "The build folder must not be the repository itself: its release folder would be deleted. Leave it out for ./build"; exit 1; }
 M=$B/mod/FarContactShadows; S=$B/release/FarContactShadows; OUT=$B/FarContactShadows-$V.7z
-rm -rf "$B/release"; mkdir -p "$S/Data" "$S/install"
+rm -rf "$S"; mkdir -p "$S/Data" "$S/install"
 cp -p "$M/Data/FarContactShadows.pak" "$S/Data/"
 cp -p "$M/mod.manifest" "$S/"
 cp "$ASI" "$S/install/"; sed 's/\r$//; s/$/\r/' "$R/../src/bend/LICENSE.txt" > "$S/install/Bend-Studio-SSS-LICENSE.txt"; cp "$UAL" "$S/install/version.dll"; sed 's/\r$//; s/$/\r/' "$LIC" > "$S/install/Ultimate-ASI-Loader-LICENSE.txt"
 python3 -I - "$R" "$S" "$ASI" "$UAL" <<'PY'
-import hashlib, os, re, sys
+import hashlib, os, re, sys, runpy
 R, S, asi, ual = sys.argv[1:]
+render = runpy.run_path(os.path.join(R, 'kcd_render.py'))['render']
 sha = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()
 rd = lambda n: open(os.path.join(R, n), encoding='utf-8').read().replace('\r\n', '\n')
 v = {'ASI_SIZE': str(os.path.getsize(asi)), 'UAL_SIZE': str(os.path.getsize(ual)), 'ASI_SHA': sha(asi), 'UAL_SHA': sha(ual),
-     'FINDGAME': rd('parts/findgame.bat').rstrip('\n'), 'COMMON_SH': rd('parts/common.sh').rstrip('\n'), 'LAUNCH_OPTION_PY': rd('parts/launch_option.py').rstrip('\n')}
+     'FINDGAME': rd('parts/findgame.bat').rstrip('\n'), 'COMMON_SH': render('fcs', rd('parts/common.sh')).rstrip('\n')}
 for n in ('Install-Windows.bat', 'Uninstall-Windows.bat', 'README.txt', 'Install-Linux-SteamDeck.sh', 'Uninstall-Linux-SteamDeck.sh'):
     t = rd(n)
     for _ in range(2):   # COMMON_SH holds a placeholder itself

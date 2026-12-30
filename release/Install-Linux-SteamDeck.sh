@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Far Contact Shadows 2.1 - installer for Steam Deck / Linux (Proton).
+# Far Contact Shadows 2.1.1 - installer for Steam Deck / Linux (Proton).
 #   bash Install-Linux-SteamDeck.sh [game folder]
 # Run it from the extracted archive, wherever that is (Downloads, Mods/FarContactShadows, ...).
 # It finds the game itself: in the folder around it (Mods/<mod>), else in every Steam library
@@ -33,7 +33,7 @@ die() { echo; echo "ERROR: $*"; echo "Nothing more was changed."; exit 1; }
 @COMMON_SH@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "Far Contact Shadows 2.1 - install"
+echo "Far Contact Shadows 2.1.1 - install"
 pick_game "$@"
 [ "$SELF" != "$GAME" ] || die "Extract the archive into a folder of its own (for example Downloads), not into the game folder itself."
 pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
@@ -61,15 +61,17 @@ else
     echo "Mod files: Mods/$(basename "$MODDIR") (installed by Vortex)."
   else
     [ -n "$MODDIR" ] || MODDIR=$MODS/FarContactShadows
-    mkdir -p "$MODDIR/Data" && cp -f "$SELF/mod.manifest" "$SELF/README.txt" "$MODDIR/" &&
-      cp -f "$SELF/Data/FarContactShadows.pak" "$MODDIR/Data/" || die "Could not copy the mod to $MODDIR."
+    mkdir -p "$MODDIR/Data" && cp -f "$SELF/Data/FarContactShadows.pak" "$MODDIR/Data/" || die "Could not copy the mod to $MODDIR."
+    if [ ! -e "$MODDIR/mod.manifest" ] || grep -qi 'Far Contact Shadows' "$MODDIR/mod.manifest"; then   # else several mods in one folder: these two belong to another one
+      cp -f "$SELF/mod.manifest" "$SELF/README.txt" "$MODDIR/" || die "Could not copy the mod to $MODDIR."
+    fi
     echo "Mod files: copied to Mods/$(basename "$MODDIR")."
   fi
 fi
 NAME=$(basename "$MODDIR")
 
 # 2. mod_order.txt (when it exists, the game loads only the mods listed in it)
-MO=$(find "$MODS" -maxdepth 1 -iname mod_order.txt 2>/dev/null | head -n 1)
+MO=$(find -L "$MODS" -maxdepth 1 -iname mod_order.txt 2>/dev/null | head -n 1)
 if [ -z "$MO" ]; then
   echo "mod_order.txt: not present, nothing to add."
 elif tr -d '\r' < "$MO" | grep -qixF -- "$NAME"; then
@@ -109,27 +111,7 @@ fi
 # 5. Proton: let it load version.dll from the game folder (Wine prefers its own copy otherwise)
 PFX=0; LO=0
 if is_steam_game; then
-  PFXSEEN=0
-  while IFS= read -r r; do
-    [ -n "$r" ] || continue
-    PFXSEEN=1; wait_prefix "$(dirname "$r")"
-    if LC_ALL=C grep -qxF "$LINE" "$r"; then
-      echo "Proton prefix: override already set."; PFX=1; continue
-    fi
-    if LC_ALL=C awk '/^\[Software\\\\Wine\\\\DllOverrides\]/ {f=1; next} f && /^$/ {f=0} f && /^"\*?version"=/ {found=1} END {exit !found}' "$r"; then
-      echo "Proton prefix: a different setting for version.dll is already there. Left alone: $r"; continue
-    fi
-    LC_ALL=C grep -q '^\[Software\\\\Wine\\\\DllOverrides\]' "$r" || { echo "Proton prefix: no DLL override list in $r. Left alone."; continue; }
-    cp -p "$r" "$r.fcs-backup" || die "Could not back up $r."
-    LC_ALL=C awk -v line="$LINE" '
-      /^\[Software\\\\Wine\\\\DllOverrides\]/ {f=1}
-      f && /^$/ {print line; f=0}
-      {print}
-      END {if (f) print line}' "$r.fcs-backup" > "$r.fcs-tmp" && mv -f "$r.fcs-tmp" "$r" ||
-      die "Could not edit $r (backup: $r.fcs-backup)."
-    echo "Proton prefix: override added (backup: user.reg.fcs-backup)."; PFX=1
-  done < <(prefixes)
-  [ $PFXSEEN = 1 ] || echo "Proton prefix: none found for this game yet (it appears after the first start)."
+  prefix_add
 
   mapfile -t cfgs < <(user_configs)
   if [ ${#cfgs[@]} -eq 0 ]; then
@@ -144,11 +126,16 @@ if is_steam_game; then
   fi
 fi
 if [ $LO = 0 ]; then
-  SUG=
-  is_steam_game && [ ${#cfgs[@]} -gt 0 ] && command -v python3 >/dev/null && SUG=$(lo_py suggest "${cfgs[0]}" 2>/dev/null)
-  [ -n "$SUG" ] || SUG='WINEDLLOVERRIDES="version=n,b" %command%'
+  SUG=; CONFLICT=0
+  if is_steam_game && [ ${#cfgs[@]} -gt 0 ] && command -v python3 >/dev/null; then
+    SUG=$(lo_py suggest "${cfgs[@]}" 2>/dev/null)
+    lo_py conflict "${cfgs[@]}" && CONFLICT=1
+  fi
   echo
-  if [ $PFX = 1 ]; then
+  if [ $CONFLICT = 1 ]; then
+    echo "IMPORTANT: the mod will not load yet. The game's launch options give version.dll another setting, and that one"
+    echo "wins. Change the launch options yourself:"
+  elif [ $PFX = 1 ]; then
     echo "Steam launch option: not added. The mod still loads through the Proton prefix setting."
     echo "To add the launch option as well (it survives a reset of the prefix), close Steam and run this"
     echo "again, or add it yourself:"
@@ -157,7 +144,18 @@ if [ $LO = 0 ]; then
   else
     echo "IMPORTANT: one step left, the mod does not load without it."
   fi
-  is_steam_game && echo "  Steam: right-click Kingdom Come: Deliverance > Properties > General > Launch Options, and set it to:" && echo "    $SUG"
+  if is_steam_game && [ -n "$SUG" ]; then
+    echo "  Steam: right-click Kingdom Come: Deliverance > Properties > General > Launch Options, and set it to:"
+    echo "    $SUG"
+  elif is_steam_game; then
+    echo "  Steam: right-click Kingdom Come: Deliverance > Properties > General > Launch Options."
+    echo "  If the field is empty, enter: WINEDLLOVERRIDES=\"version=n,b\" %command%"
+    echo "  If something is there already, keep it:"
+    echo "  - without a WINEDLLOVERRIDES in it, put this directly in front of %command%: env WINEDLLOVERRIDES=version=n,b"
+    echo "    (no %command% in it: put the line above in front of it);"
+    echo "  - with one, put its whole value in single quotes and start it with version=n,b, for example"
+    echo "    WINEDLLOVERRIDES='version=n,b;dxgi=n,b'"
+  fi
   echo "  Heroic/Lutris: in the game's settings add the environment variable WINEDLLOVERRIDES with the value version=n,b"
 fi
 

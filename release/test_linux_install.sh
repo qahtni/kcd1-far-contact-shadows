@@ -25,11 +25,28 @@ run "$G/FarContactShadows-Uninstall.sh"
 check "uninstall removes everything" '[ $RC = 0 ] && [ ! -e "$G/Bin/Win64/version.dll" ] && [ ! -e "$G/Bin/Win64/KCDFarContactShadows.asi" ] && [ ! -e "$G/Mods/FarContactShadows" ] && [ ! -e "$G/FarContactShadows-Uninstall.sh" ]'
 check "prefix and launch options as before" 'cmp -s "$REG" "$T/reg0" && cmp -s "$LC" "$T/lc0"'
 home; steam; touch "$T/fake/steam"; run "$I"; check "Steam running: installs, says how to set the option" '[ $RC = 0 ] && has "$G/Bin/Win64" && cmp -s "$LC" "$T/lc0" && grep -q "Launch Options, and set it to" "$T/out"'
+opt() { home; steam; LO=$1 python3 -c 'import os,sys; p=sys.argv[1]; s=open(p).read(); assert "\"-devmode\"" in s; o=os.environ["LO"].replace("\\","\\\\").replace("\"","\\\""); open(p,"w").write(s.replace("\"-devmode\"","\""+o+"\""))' "$LC"; cp "$LC" "$T/lc1"; }
+opt 'cd /tmp && gamemoderun %command%'; run "$I"
+check "launch option with several commands: left alone, the whole line to enter is shown" '[ $RC = 0 ] && has "$G/Bin/Win64" && cmp -s "$LC" "$T/lc1" && grep -q "^    cd /tmp && .*WINEDLLOVERRIDES=.*version=n,b.*%command%" "$T/out"'
+opt 'WINEDLLOVERRIDES="version=b" %command%'; run "$I"
+check "launch option with another setting for version.dll: says that the mod will not load" '[ $RC = 0 ] && cmp -s "$LC" "$T/lc1" && grep -q "will not load yet" "$T/out" && ! grep -q "still loads" "$T/out"'
+home; steam; mkdir "$T/nopy"; for c in $(compgen -c | sort -u); do p=$(type -P "$c") && [[ $c != python3* && $c != pgrep ]] && ln -sf "$p" "$T/nopy/"; done 2>/dev/null; cp "$T/bin/pgrep" "$T/nopy/"
+env -u DISPLAY -u WAYLAND_DISPLAY HOME="$H" PATH="$T/nopy" FAKE="$T/fake" FCS_TERM=1 bash "$I" < /dev/null > "$T/out" 2>&1; RC=$?
+check "without python3: tells the player to keep their own launch options" '[ $RC = 0 ] && has "$G/Bin/Win64" && cmp -s "$LC" "$T/lc0" && grep -q "already, keep it" "$T/out" && grep -q "env WINEDLLOVERRIDES=version=n,b$" "$T/out"'
 home; steam; touch "$T/fake/game"; run "$I"; check "game running: refuses" '[ $RC = 1 ] && [ ! -e "$G/Mods" ]'
 home; steam; echo other > "$G/Bin/Win64/version.dll"; run "$I"; check "foreign version.dll kept" '[ $RC = 0 ] && [ "$(cat "$G/Bin/Win64/version.dll")" = other ]'
 home; steam; mkdir -p "$G/Mods"; printf 'A\r\nB' > "$G/Mods/mod_order.txt"; echo x > "$G/Bin/Win64/KCDPerf.asi"; run "$I"
 check "mod_order.txt gets the line" '[ "$(tr -d "\r" < "$G/Mods/mod_order.txt" | tr "\n" ,)" = "A,B,FarContactShadows," ]'
 run "$G/FarContactShadows-Uninstall.sh"; check "uninstall leaves the loader for another plugin" '[ $RC = 0 ] && [ -e "$G/Bin/Win64/version.dll" ] && grep -q "version=n,b" "$LC" && [ "$(tr -d "\r" < "$G/Mods/mod_order.txt" | tr "\n" ,)" = "A,B," ]'
+
+home; steam; mkdir -p "$G/Mods/Pack/Data"; echo old > "$G/Mods/Pack/Data/FarContactShadows.pak"; echo mine > "$G/Mods/Pack/Data/Other.pak"; echo '<name>My pack</name>' > "$G/Mods/Pack/mod.manifest"; echo notes > "$G/Mods/Pack/README.txt"; printf 'Pack\nB\n' > "$G/Mods/mod_order.txt"; run "$I"
+check "several mods in one folder: only the pak is replaced" '[ $RC = 0 ] && cmp -s "$G/Mods/Pack/Data/FarContactShadows.pak" "$PKG/Data/FarContactShadows.pak" && grep -q "My pack" "$G/Mods/Pack/mod.manifest" && grep -q notes "$G/Mods/Pack/README.txt"'
+run "$G/FarContactShadows-Uninstall.sh"; check "  and the uninstaller leaves the rest and the line in mod_order.txt" '[ $RC = 0 ] && [ ! -e "$G/Mods/Pack/Data/FarContactShadows.pak" ] && grep -q mine "$G/Mods/Pack/Data/Other.pak" && grep -q notes "$G/Mods/Pack/README.txt" && grep -q Pack "$G/Mods/mod_order.txt"'
+home; steam; cp -r "$PKG" "$G/Mods.x"; mkdir -p "$G/Mods/Pack"; cp -r "$PKG/." "$G/Mods/Pack/"; rm -r "$G/Mods.x"; echo '<name>My pack</name>' > "$G/Mods/Pack/mod.manifest"; run "$G/Mods/Pack/Uninstall-Linux-SteamDeck.sh"
+check "  another mod's installer files in a shared folder stay" '[ $RC = 0 ] && [ ! -e "$G/Mods/Pack/Data/FarContactShadows.pak" ] && [ ! -e "$G/Mods/Pack/install/KCDFarContactShadows.asi" ] && [ -f "$G/Mods/Pack/Install-Windows.bat" ] && [ -f "$G/Mods/Pack/install/version.dll" ]'
+home; steam; mkdir -p "$G/Mods" "$T/h/link"; cp -r "$PKG/." "$T/h/link/"; echo x > "$T/h/link/install/shadercache_fcs.pak"; ln -s "$T/h/link" "$G/Mods/FCS"; printf 'FCS\nB\n' > "$G/Mods/mod_order.txt"; run "$I"; run "$G/FarContactShadows-Uninstall.sh"
+check "linked mod folder with a file of 1.0.2: gone" '[ $RC = 0 ] && [ ! -L "$G/Mods/FCS" ] && [ -z "$(ls -A "$T/h/link")" ] && ! grep -q FCS "$G/Mods/mod_order.txt"'
+home; steam; GAME=$G run "$I" "$T/bin"; check "wrong folder with GAME set outside: refuses" '[ $RC = 1 ] && [ ! -e "$G/Mods" ]'
 
 echo "Other stores:"
 home; steam; mkdir -p "$G/Mods"; printf 'FarContactShadows\nB\nA' > "$G/Mods/mod_order.txt"; run "$I"; check "mod_order.txt with Linux line ends: listed once" '[ $(grep -c FarContact "$G/Mods/mod_order.txt") = 1 ]'
@@ -48,6 +65,22 @@ home; G="$T/unk"; rm -rf "$G"; game "$G" Bin/SomethingNew; run "$I" "$G"; check 
 home; G="$T/drive2/KCD"; rm -rf "$G"; game "$G" Bin/Win64MasterMasterEpicPGO; mkdir -p "$H/.config/heroic/legendaryConfig/legendary"; printf '{"Eel": {"install_path": "%s", "x": 1}}' "$G" > "$H/.config/heroic/legendaryConfig/legendary/installed.json"
 run "$I"; check "Epic in Heroic on another drive" '[ $RC = 0 ] && has "$G/Bin/Win64MasterMasterEpicPGO"'
 rm -rf "$G/Mods"; home; run "$I" "$G/Bin"; check "folder argument: the Bin folder works too" '[ $RC = 0 ] && [ -d "$G/Mods/FarContactShadows" ]'
+home; steam; mkdir -p "$ST/userdata/222/config"; printf '"UserLocalConfigStore"\n{\n}\n' > "$ST/userdata/222/config/localconfig.vdf"; run "$I"; touch "$T/fake/steam" "$ST/userdata/222/config/localconfig.vdf"; run "$I"
+check "  and with Steam running on a second run: already set" '[ $RC = 0 ] && grep -q "option: already set" "$T/out" && ! grep -qi "not added" "$T/out"'
+home; steam; sed -i 's/"-devmode"/"WINEDLLOVERRIDES=\\"dinput8,version=n,b\\" %command%"/' "$LC"; run "$I"; check "option that lists version.dll with another file: already set" '[ $RC = 0 ] && grep -q "option: already set" "$T/out"'
+home; steam; mkdir -p "$T/elsewhere"; rm -rf "$T/elsewhere/KCD"; mv "$G" "$T/elsewhere/KCD"; ln -s "$T/elsewhere/KCD" "$G"; mkdir "$T/elsewhere/Mods"; ln -s "$T/elsewhere/Mods" "$T/elsewhere/KCD/Mods"; printf 'A\r\n' > "$T/elsewhere/Mods/mod_order.txt"; run "$I"
+check "linked game folder and linked Mods: installs, sets the option, lists the mod" '[ $RC = 0 ] && has "$T/elsewhere/KCD/Bin/Win64" && grep -q version=n,b "$LC" && grep -q FarContact "$T/elsewhere/Mods/mod_order.txt"'
+run "$G"/FarContactShadows-Uninstall.sh; check "  and uninstall" '[ $RC = 0 ] && [ ! -e "$T/elsewhere/Mods/FarContactShadows" ] && ! grep -q FarContact "$T/elsewhere/Mods/mod_order.txt" && cmp -s "$LC" "$T/lc0"'; rm -rf "$T/elsewhere"
+home; steam; run "$I"; chmod 555 "$G/Bin/Win64"; run "$G/FarContactShadows-Uninstall.sh"; chmod 755 "$G/Bin/Win64"; check "write-protected folder: uninstall says so" '[ $RC = 1 ] && grep -q "Could not delete" "$T/out" && ! grep -q "^Done" "$T/out"'
+home; G="$T/spiele/Königreich, 1"; rm -rf "$G"; game "$G" Bin/Win64MasterMasterEpicPGO; game "$T/spiele/KingdomComeDeliverance2" Bin/Win64MasterMasterEpicPGO; mkdir -p "$H/.config/heroic/legendaryConfig/legendary"
+python3 -c 'import json,sys; json.dump({"A": {"install_path": sys.argv[1]}, "Eel": {"install_path": sys.argv[2]}}, open(sys.argv[3], "w"), indent=2)' "$T/spiele/KingdomComeDeliverance2" "$G" "$H/.config/heroic/legendaryConfig/legendary/installed.json"
+run "$I"; check "Heroic: other letters and a comma in the path, Kingdom Come 2 next to it" '[ $RC = 0 ] && has "$G/Bin/Win64MasterMasterEpicPGO" && [ ! -e "$T/spiele/KingdomComeDeliverance2/Mods" ]'
+home; run "$I" "$T/spiele/KingdomComeDeliverance2"; check "Kingdom Come 2 as argument: refuses" '[ $RC = 1 ] && [ ! -e "$T/spiele/KingdomComeDeliverance2/Mods" ]'
+home; steam; run "$I"; rm "$G/FarContactShadows-Uninstall.sh"; cp -r "$PKG" "$G/FCS-2.1"; rm -rf "$G/Mods" "$G/Bin/Win64/KCDFarContactShadows.asi"; run "$G/FCS-2.1/Install-Linux-SteamDeck.sh"; check "unpacked into the game folder: this copy" '[ $RC = 0 ] && has "$G/Bin/Win64"'
+home; steam; run "$I"; mkdir -p "$G/Bin/Win64/plugins/sub"; echo x > "$G/Bin/Win64/plugins/sub/Other.asi"; run "$G/FarContactShadows-Uninstall.sh"; check "a plugin two folders below: the loader stays" '[ $RC = 0 ] && [ -e "$G/Bin/Win64/version.dll" ] && [ ! -e "$G/Bin/Win64/KCDFarContactShadows.asi" ]'
+home; steam; run "$I"; G2="$T/heroic2/KCD"; rm -rf "$G2"; game "$G2" Bin/Win64; run "$I" "$G2"; run "$G2/FarContactShadows-Uninstall.sh"; check "uninstall of a second copy leaves Steam's launch option" '[ $RC = 0 ] && grep -q "version=n,b" "$LC" && [ ! -e "$G2/Bin/Win64/version.dll" ] && has "$G/Bin/Win64"'
+home; steam; sed -i 's/"-devmode"/"WINEDLLOVERRIDES=\\"version=n,b\\""/' "$LC"; run "$I"; check "option without %command%: corrected" '[ $RC = 0 ] && grep -qF "version=n,b\\\" %command%" "$LC"'
+home; steam; LC_ALL=C sed -i "0,/{/s//{\n\"x\"\t\t\"caf\xe9\"/" "$LC"; run "$I"; check "damaged letter in the file: option set, letter kept" '[ $RC = 0 ] && LC_ALL=C grep -aq "version=n,b" "$LC" && [ "$(LC_ALL=C tr -dc "\351" < "$LC" | wc -c)" = 1 ]'
 home; run "$I"; check "no game: says so" '[ $RC = 1 ] && grep -q "not found" "$T/out"'
 
 if [ -n "${KCD_ENGINE:-}" ]; then   # KCD_ENGINE = Engine folder of a real 1.9.8 game, TRIMMED = shadercache_fcs.pak of 1.0 - 1.0.2

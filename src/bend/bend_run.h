@@ -65,6 +65,7 @@ static int bend_draw(int longer)   /* 0: 60 pixels, 1: 124 pixels */
     }
     if (!use[0] || n < 3 || !bend_size(m.Width, m.Height)) goto out;
     ID3D11DeviceContext_OMGetBlendState(c, &bl, bf, &sm); if (bl) { ID3D11BlendState_GetDesc(bl, &bd); if (bd.RenderTarget[0].RenderTargetWriteMask) mask = bd.RenderTarget[0].RenderTargetWriteMask; }
+    if (!bend_blend(mask)) goto out;
     ID3D11DeviceContext_OMGetDepthStencilState(c, &ds, &ref); ID3D11DeviceContext_RSGetState(c, &rs); ID3D11DeviceContext_IAGetInputLayout(c, &il); ID3D11DeviceContext_IAGetPrimitiveTopology(c, &topo);
     ID3D11DeviceContext_VSGetShader(c, &vs, NULL, NULL); ID3D11DeviceContext_PSGetShader(c, &ps, NULL, NULL); ID3D11DeviceContext_GSGetShader(c, &gs, NULL, NULL); ID3D11DeviceContext_HSGetShader(c, &hs, NULL, NULL); ID3D11DeviceContext_DSGetShader(c, &dos, NULL, NULL); ID3D11DeviceContext_CSGetShader(c, &cs, NULL, NULL);
     ID3D11DeviceContext_PSGetShaderResources(c, 16, 6, keep_p); ID3D11DeviceContext_CSGetConstantBuffers(c, 0, 4, ccb); ID3D11DeviceContext_CSGetShaderResources(c, 0, 6, keep_c); ID3D11DeviceContext_CSGetUnorderedAccessViews(c, 0, 2, keep_u); ID3D11DeviceContext_CSGetSamplers(c, 0, 1, &keep_s);

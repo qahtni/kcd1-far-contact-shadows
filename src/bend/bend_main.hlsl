@@ -32,7 +32,7 @@ int FcsBlockerClass(int2 p)
 #ifndef FCS_FAST
 #define FCS_FAST 0
 #endif
-// no shadow needed: outside the picture, sky or past 4000 m, turned away from the sun, already in full shadow
+// only with FCS_FAST = 1 (off, it did not pay): no shadow needed: outside the picture, sky or past 4000 m, turned away from the sun, already in full shadow
 bool FcsSkip(int2 p)
 {
 	bool r = any(p < 0) || any(p >= (int2)gSize.xy);

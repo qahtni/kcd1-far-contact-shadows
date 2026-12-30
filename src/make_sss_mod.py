@@ -18,6 +18,8 @@ stub_dir = sys.argv[3] if len(sys.argv) > 3 else None
 extra = sys.argv[4:]
 debug = 'debug' in extra
 opts = dict(a.split('=', 1) for a in extra if '=' in a)
+unknown = {a.split('=', 1)[0] for a in extra} - set('debug len steps thick bias abright abtree fol foliage foliagecast folscale folsplit folstrength gbdebug grass lookup nosharpen stamp thin version'.split())
+assert not unknown, ('unknown options', unknown)
 raw = open(stock_path, 'rb').read()
 assert b'\r\n' in raw
 s = raw.decode('ascii').replace('\r\n', '\n')

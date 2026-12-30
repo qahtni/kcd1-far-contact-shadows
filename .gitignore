@@ -22,6 +22,8 @@ __pycache__/
 # made by src/lights/build_lights.py, hold the game's shader
 /src/lights/lights_dxbc.bin
 /src/lights/lights_table.h
+/src/lights/lights_gi.bin
+/src/lights/lights_gi.h
 
 # compiled plugin
 /src/out/

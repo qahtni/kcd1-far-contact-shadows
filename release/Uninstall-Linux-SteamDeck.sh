@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Far Contact Shadows 2.1 - uninstaller for Steam Deck / Linux (Proton).
+# Far Contact Shadows 2.1.1 - uninstaller for Steam Deck / Linux (Proton).
 #   bash FarContactShadows-Uninstall.sh [game folder]
 # Works from the game folder (the installer leaves a copy there as FarContactShadows-Uninstall.sh),
 # from Mods/FarContactShadows, or from the extracted archive anywhere else (it then finds the game
@@ -23,7 +23,7 @@ die() { echo; echo "ERROR: $*"; exit 1; }
 @COMMON_SH@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "Far Contact Shadows 2.1 - uninstall"
+echo "Far Contact Shadows 2.1.1 - uninstall"
 pick_game "$@"
 pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
 
@@ -41,20 +41,24 @@ elif [ "$cur" = "$STOCK" ] && [ "$orig" = "$STOCK" ]; then
 fi
 
 # 2. The plugin and its loader
-rm -f "$B/KCDFarContactShadows.asi" "$B/KCDFarContactShadows.log" "$B/KCDFarContactShadows.ini" && echo "Plugin: $BN/KCDFarContactShadows.asi removed."
+rm -f "$B/KCDFarContactShadows.asi" "$B/KCDFarContactShadows.log" "$B/KCDFarContactShadows.ini"
+[ ! -e "$B/KCDFarContactShadows.asi" ] || die "Could not delete $BN/KCDFarContactShadows.asi. Is the game folder write-protected?"
+echo "Plugin: $BN/KCDFarContactShadows.asi removed."
 LOADER_GONE=0
 if [ ! -e "$B/version.dll" ]; then
   echo "Loader: no version.dll there."; LOADER_GONE=1
 elif [ "$(sha "$B/version.dll")" != "$UAL_SHA" ]; then
   echo "Loader: $BN/version.dll is not the file this mod installs. Left alone."
-elif [ -n "$(find "$B" "$B/scripts" "$B/plugins" -maxdepth 1 -iname '*.asi' 2>/dev/null | head -n 1)" ]; then
+elif [ -n "$({ find -L "$B" -maxdepth 1 -iname '*.asi'; find -L "$B/scripts" "$B/plugins" "$B/update" -iname '*.asi'; } 2>/dev/null | head -n 1)" ]; then   # the loader also looks in every folder inside those three
   echo "Loader: another .asi plugin is still in $BN. version.dll left in place for it."
 else
-  rm -f "$B/version.dll" "$B/Ultimate-ASI-Loader-LICENSE.txt" && echo "Loader: $BN/version.dll removed."; LOADER_GONE=1
+  rm -f "$B/version.dll" "$B/Ultimate-ASI-Loader-LICENSE.txt"
+  [ ! -e "$B/version.dll" ] || die "Could not delete $BN/version.dll. Is the game folder write-protected?"
+  echo "Loader: $BN/version.dll removed."; LOADER_GONE=1
 fi
 
 # 3. The mod folder
-MO=$(find "$MODS" -maxdepth 1 -iname mod_order.txt 2>/dev/null | head -n 1)
+MO=$(find -L "$MODS" -maxdepth 1 -iname mod_order.txt 2>/dev/null | head -n 1)
 for pak in "$MODS"/*/Data/FarContactShadows.pak; do
   [ -f "$pak" ] || continue
   D=$(dirname "$(dirname "$pak")"); N=$(basename "$D")
@@ -62,27 +66,28 @@ for pak in "$MODS"/*/Data/FarContactShadows.pak; do
     echo "Mods/$N was installed by Vortex: remove the mod in Vortex now."
     continue
   fi
-  if [ -n "$MO" ]; then
-    tr -d '\r' < "$MO" | awk -v n="$N" 'tolower($0) != tolower(n) && $0 != "" { printf "%s\r\n", $0 }' > "$MO.fcs-tmp" &&
-      mv -f "$MO.fcs-tmp" "$MO" && echo "mod_order.txt: removed $N."
+  # only the files of this mod: there may be other mods or files of the player in the same folder
+  rm -f -- "$pak"; [ ! -e "$pak" ] || die "Could not delete Mods/$N. Is the game folder write-protected?"
+  if [ ! -e "$D/mod.manifest" ] || grep -qi 'Far Contact Shadows' "$D/mod.manifest"; then
+    for f in mod.manifest README.txt Install-Windows.bat Uninstall-Windows.bat Install-Linux-SteamDeck.sh Uninstall-Linux-SteamDeck.sh install/version.dll install/Ultimate-ASI-Loader-LICENSE.txt; do rm -f -- "$D/$f"; done
   fi
-  rm -rf -- "$D" && echo "Deleted Mods/$N."
+  for f in KCDFarContactShadows.asi Bend-Studio-SSS-LICENSE.txt shadercache_fcs.pak; do rm -f -- "$D/install/$f"; done   # the last one: from 1.0.1 and 1.0.2
+  rmdir "$D/Data" "$D/install" 2>/dev/null
+  if [ -L "$D" ] && [ -z "$(ls -A "$D")" ]; then rm -f -- "$D"; fi   # a link to an empty folder
+  if [ -e "$D" ] && ! rmdir "$D" 2>/dev/null; then echo "This mod's files in Mods/$N are deleted. The folder stays: there are other files in it."; continue; fi
+  echo "Deleted Mods/$N."
+  if [ -n "$MO" ]; then
+    if [ -r "$MO" ] && (set -o pipefail; tr -d '\r' < "$MO" | awk -v n="$N" 'tolower($0) != tolower(n) && $0 != "" { printf "%s\r\n", $0 }' > "$MO.fcs-tmp"); then
+      mv -f "$MO.fcs-tmp" "$MO" && echo "mod_order.txt: removed $N."
+    else
+      rm -f "$MO.fcs-tmp"; echo "mod_order.txt: could not be read. Remove the line $N yourself."
+    fi
+  fi
 done
 
 # 4. Proton prefix line and launch option
 if [ $LOADER_GONE = 1 ] && is_steam_game; then
-  while IFS= read -r r; do
-    [ -n "$r" ] || continue
-    LC_ALL=C grep -qxF "$LINE" "$r" || continue
-    wait_prefix "$(dirname "$r")"
-    cp -p "$r" "$r.fcs-backup" || die "Could not back up $r."
-    LC_ALL=C awk -v line="$LINE" '
-      /^\[Software\\\\Wine\\\\DllOverrides\]/ {f=1}
-      f && /^$/ {f=0}
-      f && $0 == line {next}
-      {print}' "$r.fcs-backup" > "$r.fcs-tmp" && mv -f "$r.fcs-tmp" "$r" || die "Could not edit $r (backup: $r.fcs-backup)."
-    echo "Proton prefix: override removed (backup: user.reg.fcs-backup)."
-  done < <(prefixes)
+  prefix_remove
   mapfile -t cfgs < <(user_configs)
   if [ ${#cfgs[@]} -gt 0 ] && command -v python3 >/dev/null && { lo_py check "${cfgs[@]}"; [ $? = 3 ]; }; then
     echo "Steam launch option: not set, nothing to remove."

@@ -1,4 +1,4 @@
-FAR CONTACT SHADOWS 2.1
+FAR CONTACT SHADOWS 2.1.1
 Expanded Screen Space Shadows
 Kingdom Come: Deliverance (1.9.8)
 Author: mrtaxerman
@@ -66,6 +66,8 @@ Manage > Browse local files. It holds Bin, Data, Engine and Mods.
    KingdomCome.exe: Bin\Win64, on Epic Bin\Win64MasterMasterEpicPGO.
 3. If Mods\mod_order.txt exists, add FarContactShadows on a new line.
 4. Linux: set the launch option WINEDLLOVERRIDES="version=n,b" %command%
+   If there are launch options already, keep them and put
+   env WINEDLLOVERRIDES=version=n,b directly in front of %command%.
 
 SETTINGS
 In the game: Settings > Advanced Graphics Settings > Contact Shadows (below
@@ -106,6 +108,8 @@ the extracted archive do the same. With Vortex, remove the mod in Vortex
 afterwards. The loader stays if another .asi plugin still uses it.
 By hand: delete KCDFarContactShadows.asi, .ini and .log (and version.dll / dinput8.dll if no
 other .asi mod is left), Mods\FarContactShadows and its line in mod_order.txt.
+If there is an Engine\shadercache.pak.original (from versions 1.0 to 1.0.2), delete
+Engine\shadercache.pak and give the .original its name back, or the sun shadows are missing.
 
 GOOD TO KNOW
 - No game files are replaced, so "Verify integrity" does not turn it off.
@@ -114,6 +118,23 @@ GOOD TO KNOW
   mod.
 
 CHANGES
+2.1.1
+- Fixed: Reset on the graphics settings page now also resets the Contact
+  Shadows row.
+- Fixed: the row is also there when another mod adds rows to the same page.
+- Fixed: possible crashes while the plugin starts, alone or next to other
+  plugins. A second copy of the plugin does nothing instead of running twice.
+- Fixed: a choice made in the menu while another program has the settings file
+  open is saved later. Files saved as Unicode (UTF-16) are read.
+- Fixed: thin things such as ropes cast shadows that were too thick in places.
+- Installers: Kingdom Come: Deliverance II is refused, folders with special
+  letters and percent signs work, a wrong folder no longer installs the mod
+  into another copy of the game, and the loader stays when a plugin in a
+  subfolder still needs it.
+- Fixed: a change in the settings file at the same moment as a choice in the
+  menu could be lost.
+- Uninstallers: they delete only the files of this mod. A folder in Mods that
+  also holds other files stays.
 2.1
 - New, off by default: contact shadows for torches, candles and other lights
   (LightShadows in the settings file, see SETTINGS).

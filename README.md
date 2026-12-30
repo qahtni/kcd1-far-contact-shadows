@@ -63,7 +63,7 @@ Optional lines for the same file:
 
 In the game folder, double-click `FarContactShadows-Uninstall.bat` (Windows) or run `bash FarContactShadows-Uninstall.sh` (Steam Deck / Linux). With Vortex, remove the mod in Vortex afterwards.
 
-By hand: delete `KCDFarContactShadows.asi`, `.ini` and `.log`, `Mods\FarContactShadows` and its line in `mod_order.txt`. Delete `version.dll` / `dinput8.dll` only if no other `.asi` mod is left.
+By hand: delete `KCDFarContactShadows.asi`, `.ini` and `.log`, `Mods\FarContactShadows` and its line in `mod_order.txt`. Delete `version.dll` / `dinput8.dll` only if no other `.asi` mod is left. If there is an `Engine\shadercache.pak.original` (from versions 1.0 to 1.0.2), delete `Engine\shadercache.pak` and give the `.original` its name back, or the sun shadows are missing.
 
 ## Good to know
 
@@ -81,7 +81,7 @@ Attach `KCDFarContactShadows.log` from the folder with `KingdomCome.exe`. If tha
 The repo holds no game files. `build.sh` reads the stock shader from your own copy of the game, compiles the plugin and builds the release archive:
 
 ```
-FXC=fxc_lite.exe UAL_DLL=dinput8.dll UAL_LICENSE=LICENSE ./build.sh "/path/to/KingdomComeDeliverance"   # writes ./build/FarContactShadows-2.1.7z
+FXC=fxc_lite.exe UAL_DLL=dinput8.dll UAL_LICENSE=LICENSE ./build.sh "/path/to/KingdomComeDeliverance"   # writes ./build/FarContactShadows-2.1.1.7z
 ```
 
 Needs Python 3, 7-Zip (`7z`), mingw-w64, wine, `fxc_lite.exe` (built from `tools/compat/fxc_lite.c`) and two files of [Ultimate ASI Loader v10.0.2](https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/tag/v10.0.2) ([THIRD_PARTY.md](THIRD_PARTY.md)). With game 1.9.8 the mod pak is byte-identical to the published one, and the script prints that check.
@@ -94,7 +94,9 @@ Needs Python 3, 7-Zip (`7z`), mingw-w64, wine, `fxc_lite.exe` (built from `tools
 | `src/make_far.py` | The 2.0 changes to the shader: the thickness setting works, and a pass past the last cascade for the case that Bend's method can't be used. |
 | `src/bend/` | Bend Studio's method, changed for Direct3D 11 and this game (Apache 2.0). `bend_dxbc.h` holds the compiled shaders, because Proton's compiler can't build the source; `build_bend.sh` makes it with Microsoft's compiler. |
 | `src/lights/`, `src/lights_run.h` | Contact shadows for torches and other local lights. `build_lights.py` makes the changed lighting shaders from your own copy of the game; `lights.hlsli` is the added part. |
-| `src/kcd_farcontact.c`, `src/build_plugin.sh` | The plugin: keeps the game from using its two precompiled sun shadow shaders, so it compiles the mod's. Adds the row to the graphics settings and hands the settings to the shader. |
+| `src/kcd_farcontact.c`, `src/build_plugin.sh` | The plugin: start, and following the settings while the game runs. |
+| `src/fcs_shader.h`, `src/fcs_pass.h`, `src/fcs_menu.h`, `src/fcs_settings.h` | What the plugin adds: the game compiles the mod's sun shadow shader instead of using its two precompiled ones, the sun shadow pass gets the settings and Bend's shadows, the row in the graphics settings, the settings file. |
+| `src/kcd_*.h` | Work that all my KCD1 plugins share: log, settings file, finding the game's code, hooks, menu page. |
 | `release/` | Installers, uninstallers, the archive README, `build_release.sh`, and tests for the installers on fake game folders. |
 | `tools/compat/` | Compiler test bench: builds every shader permutation with Microsoft's compiler and each Proton vkd3d-shader version ([README](tools/compat/README.md)). |
 | `tools/media/` | Scripts for the Nexus banner, thumbnail and comparison GIFs. They draw text in the game's menu font, read from your own `Data/GameData.pak` (`Libs/UI/gfxfontlib_glyphs.gfx`); the font is not in this repo. |

@@ -10,11 +10,14 @@ open(sys.argv[2],'w').write(f(sys.argv[1]))
 P
 }
 one() { inc $1.hlsl $O/$2.hlsl; (cd $O; set -- "$1" "$2" "$3" "$4" "${5:-}"; rm -f $2.dxbc; FXC_OUT=$2.dxbc timeout 300 wine "$FXC" "$DLL" $2.hlsl $3 $4 8000 $5 > $2.log 2>&1) || { echo "$2 FAILED"; grep -iE 'error|warning' $O/$2.log | head -${MAXERR:-8} | cut -c1-240; return 1; }; echo "$2 $(tail -1 $O/$2.log | cut -c1-120)"; }
-one bend_setup setup main cs_5_0 & one bend_main b60 main cs_5_0 SAMPLE_COUNT=60 & one bend_main b124 main cs_5_0 SAMPLE_COUNT=124 & one bend_mix mixvs vs vs_5_0 & one bend_mix mixps ps ps_5_0 & wait
+rm -f $O/{setup,b60,b124,mixvs,mixps}.dxbc; pids=()
+one bend_setup setup main cs_5_0 & pids+=($!); one bend_main b60 main cs_5_0 SAMPLE_COUNT=60 & pids+=($!); one bend_main b124 main cs_5_0 SAMPLE_COUNT=124 & pids+=($!); one bend_mix mixvs vs vs_5_0 & pids+=($!); one bend_mix mixps ps ps_5_0 & pids+=($!)
+for p in ${pids[@]}; do wait $p || { echo "not all shaders compiled: bend_dxbc.h left as it was"; exit 1; }; done
 python3 - $O <<'P'
 import sys,os
-o=sys.argv[1]; w=open('bend_dxbc.h','w'); w.write('/* made by build_bend.sh */\n')
+o=sys.argv[1]; t='/* made by build_bend.sh */\n'
 for n in ('setup','b60','b124','mixvs','mixps'):
     d=open(f'{o}/{n}.dxbc','rb').read(); assert d[:4]==b'DXBC'; print(n,len(d))
-    w.write(f'static const BYTE DX_{n}[{len(d)}] = {{'+','.join(str(x) for x in d)+'};\n')
+    t+=f'static const BYTE DX_{n}[{len(d)}] = {{'+','.join(str(x) for x in d)+'};\n'
+open('bend_dxbc.h','w').write(t)
 P

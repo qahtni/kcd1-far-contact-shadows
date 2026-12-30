@@ -20,6 +20,8 @@ import difflib, os, re, sys, zipfile
 
 src_path, out = sys.argv[1], sys.argv[2]
 opts = dict(a.split('=', 1) for a in sys.argv[3:])
+unknown = {a.split('=', 1)[0] for a in sys.argv[3:]} - set('backlit clothblock clothdebug decalkeys nocloth ownsurface sheet speckeys version'.split())
+assert not unknown, ('unknown options', unknown)
 version = opts.get('version', '1.0')
 
 raw = open(src_path, 'rb').read().decode('ascii')

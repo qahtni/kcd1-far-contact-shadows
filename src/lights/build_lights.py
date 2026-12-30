@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""build_lights.py GAME_DIR FXC_LITE.exe [WORK_DIR]: makes lights_dxbc.bin and lights_table.h next to this file.
+"""build_lights.py [--gi] GAME_DIR FXC_LITE.exe [WORK_DIR]: makes lights_dxbc.bin and lights_table.h next to this file.
 
 The game computes all torches, candles and other local lights in one compute shader, TiledDeferredShadingCS (DeferredShading.cfx,
 TiledShading.cfi). Engine/shadercache.pak holds 28 compiled variants of it. This script reads the source and the compiled variants
@@ -137,14 +137,20 @@ def patch(t):
 				bool fcsArea = lightType == TILEDLIGHT_TYPE_REGULAR_AREA;
 				uint fcsKind = fcsArea ? 4 : light.shadowParams.x > 0 ? 1 : 2;
 				[branch] if (lightType != TILEDLIGHT_TYPE_SUN && shadowTerm > 0 && NdotL > 0 && ((uint)FCS_L[GroupID.z + 1].z & fcsKind))
-					shadowTerm *= FcsLocalShadow(GroupID.z, pixelCoord, position, surfNormal, fcsArea ? lightVec : light.posRad.xyz - position, linearZ, fcsArea);
+					shadowTerm *= FcsLocalShadow(GroupID.z, pixelCoord, position, surfNormal, fcsArea ? ComputeNearestLightOnRectangle(position, light.posRad.xyz - position, light.projectorMatrix) : light.posRad.xyz - position, linearZ);
 ''')
     return t
 
 def main():
+    gi=sys.argv[1]=='--gi'   # test build: also the 3 variants of the full GI mode (variants_gi.txt), into lights_gi.bin and lights_gi.h
+    if gi: del sys.argv[1]
     game,fxc=os.path.abspath(sys.argv[1]),os.path.abspath(sys.argv[2]); work=os.path.abspath(sys.argv[3]) if len(sys.argv)>3 else tempfile.mkdtemp()
     src=f'{work}/src'; os.makedirs(src,exist_ok=True); sources(f'{game}/Engine/shaders.pak',src); stock=stock_variants(f'{game}/Engine/shadercache.pak')
-    F={p[0]:p[1:] for p in map(str.split,open(f'{HERE}/variants.txt')) if p}
+    V=[p for p in map(str.split,open(f'{HERE}/variants.txt')) if p]; base=len(V)   # number in the shader cache, first 8 bytes of the checksum, switches
+    if gi: V+=[p for p in map(str.split,open(f'{HERE}/variants_gi.txt')) if p]
+    F={p[0]:p[2:] for p in V}
+    other=[p[0] for p in V if p[0] not in stock or struct.unpack_from('<Q',stock[p[0]],4)[0]!=int(p[1],16)]   # the switches belong to exactly these shaders
+    if other: sys.exit(f'another version of the game: its lighting shaders {" ".join(other)} are not the known ones')
     dll='Z:'+f'{game}/Bin/Win64Shared/d3dcompiler_47.dll'.replace('/','\\')
     def one(k):
         open(f'{work}/{k}.hlsl','w').write(build(src,stock[k],['_CS','_RT_SAMPLE0']+[x if x.startswith('FEATURE') else '_RT_'+x for x in F[k]],patch))
@@ -160,8 +166,8 @@ def main():
         A,B=rdef(st),rdef(d)   # same textures, buffers and constants as the stock shader, or the game could not use it
         assert [x[:7] for x in A[0]]==[x[:7] for x in B[0]],('bindings differ',k); assert [[v[:3] for v in c[3]] for c in A[1]]==[[v[:3] for v in c[3]] for c in B[1]],('constants differ',k)
         rows.append((struct.unpack_from('<Q',st,4)[0],len(blob),len(d),d.find(mark)-48)); blob+=d+b'\0'*(-len(d)%16)
-    open(f'{HERE}/lights_dxbc.bin','wb').write(blob)
-    h='/* made by build_lights.py: the game\'s tiled lighting shaders (first 8 bytes of the checksum), ours in lights_dxbc.bin, place of the settings table */\n#define LIGHTS_N %d\nstatic const struct { ULONGLONG stock; DWORD at, len, table; } LV[LIGHTS_N] = {\n'%len(rows)+''.join('\t{ 0x%016xull, %d, %d, %d },\n'%r for r in rows)+'};\n'
-    open(f'{HERE}/lights_table.h','w').write(h)
+    out='lights_gi' if gi else 'lights_dxbc'; open(f'{HERE}/{out}.bin','wb').write(blob)
+    h='/* made by build_lights.py: the game\'s tiled lighting shaders (first 8 bytes of the checksum), ours in '+out+'.bin, place of the settings table */\n'+(f'#define LIGHTS_GI {base}\n' if gi else '')+'#define LIGHTS_N %d\nstatic const struct { ULONGLONG stock; DWORD at, len, table; } LV[LIGHTS_N] = {\n'%len(rows)+''.join('\t{ 0x%016xull, %d, %d, %d },\n'%r for r in rows)+'};\n'
+    open(f'{HERE}/'+('lights_gi.h' if gi else 'lights_table.h'),'w').write(h)
     print(len(rows),'variants,',len(blob),'bytes')
 main()
