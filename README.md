@@ -81,7 +81,7 @@ Attach `KCDFarContactShadows.log` from the folder with `KingdomCome.exe`. If tha
 The repo holds no game files. `build.sh` reads the stock shader from your own copy of the game, compiles the plugin and builds the release archive:
 
 ```
-FXC=fxc_lite.exe UAL_DLL=dinput8.dll UAL_LICENSE=LICENSE ./build.sh "/path/to/KingdomComeDeliverance"   # writes ./build/FarContactShadows-2.1.2.7z
+FXC=fxc_lite.exe UAL_DLL=dinput8.dll UAL_LICENSE=LICENSE ./build.sh "/path/to/KingdomComeDeliverance"   # writes ./build/FarContactShadows-2.1.3.7z
 ```
 
 Needs Python 3, 7-Zip (`7z`), mingw-w64, wine, `fxc_lite.exe` (built from `tools/compat/fxc_lite.c`) and two files of [Ultimate ASI Loader v10.0.2](https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/tag/v10.0.2) ([THIRD_PARTY.md](THIRD_PARTY.md)). With game 1.9.8 the mod pak is byte-identical to the published one, and the script prints that check.

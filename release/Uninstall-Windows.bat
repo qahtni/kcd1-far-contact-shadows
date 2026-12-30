@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Far Contact Shadows 2.1.2 - uninstaller for Windows (Steam, GOG, Epic, Xbox app).
+rem Far Contact Shadows 2.1.3 - uninstaller for Windows (Steam, GOG, Epic, Xbox app).
 rem Works from the game folder (the installer leaves a copy there as FarContactShadows-Uninstall.bat),
 rem from Mods\FarContactShadows, or from the extracted archive anywhere else (it then finds the game
 rem the same way the installer does; or drag the game folder onto this file).
@@ -22,7 +22,7 @@ set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
 set "SELFDEL="
 set "LEFT="
-echo Far Contact Shadows 2.1.2 - uninstall
+echo Far Contact Shadows 2.1.3 - uninstall
 rem The copy in the game folder is for that folder only: without KingdomCome.exe there it must not go on to another copy of the game.
 if not defined ARG if /i "%~n0"=="FarContactShadows-Uninstall" set "ARG=%SELF%"
 call :findgame

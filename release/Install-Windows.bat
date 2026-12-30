@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Far Contact Shadows 2.1.2 - installer for Windows (Steam, GOG, Epic, Xbox app).
+rem Far Contact Shadows 2.1.3 - installer for Windows (Steam, GOG, Epic, Xbox app).
 rem Double-click it in the extracted archive, wherever that is (Downloads, Mods\FarContactShadows, ...).
 rem It finds the game itself: in the folder around it (Mods\<mod>), else in every Steam library, else
 rem where GOG, Epic or the Xbox app installed it. If it finds nothing it asks. To pick a folder
@@ -26,7 +26,7 @@ set "SELF=%~dp0"
 set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
 set "COPIED="
-echo Far Contact Shadows 2.1.2 - install
+echo Far Contact Shadows 2.1.3 - install
 call :findgame
 if not defined GAME if not defined ARG call :askgame
 if not defined GAME goto :nogame
@@ -94,6 +94,7 @@ echo Plugin: "%BN%\KCDFarContactShadows.asi" copied.
 call :loader dinput8.dll
 call :loader version.dll
 if defined LOADERR goto :copyfail
+del /f /q "%B%\Ultimate-ASI-Loader-LICENSE.txt" 2>nul
 copy /y "%SELF%\install\Ultimate-ASI-Loader-LICENSE.txt" "%B%\Ultimate-ASI-Loader-LICENSE.txt" >nul 2>nul
 
 rem 4. Update from 1.0 - 1.0.2: the original shader cache goes back
@@ -110,6 +111,7 @@ goto :uninstaller
 if "%CUR%"=="%TRIM%" echo Shader cache: still the one from an older version of this mod, and its backup is gone. The mod works with it. Before you remove the mod, get the original back: Steam, Verify integrity of game files.
 
 :uninstaller
+del /f /q "%GAME%\FarContactShadows-Uninstall.bat" 2>nul
 copy /y "%SELF%\Uninstall-Windows.bat" "%GAME%\FarContactShadows-Uninstall.bat" >nul && echo Uninstaller copied to the game folder: FarContactShadows-Uninstall.bat
 echo.
 echo Done. Start the game; the first start builds the new shadow shader once.
@@ -122,10 +124,13 @@ exit /b 0
 set "CUR="
 if exist "%B%\%~1" for %%I in ("%B%\%~1") do set "CUR=%%~zI"
 if not defined CUR goto :loadercopy
+rem a link to a file that is gone counts as "exist" and has size 0: that is no loader (a link to a good file has size 0 too, but can be read)
+if "%CUR%"=="0" type "%B%\%~1" >nul 2>nul || goto :loadercopy
 if "%CUR%"=="%UAL_SIZE%" fc /b "%SELF%\install\version.dll" "%B%\%~1" >nul 2>nul && goto :loadercopy
 echo Loader: "%BN%\%~1" is already there and is a different file. Left alone.
 exit /b
 :loadercopy
+del /f /q "%B%\%~1" 2>nul
 copy /y /b "%SELF%\install\version.dll" "%B%\%~1" >nul || (set "LOADERR=1" & exit /b)
 echo Loader: "%BN%\%~1" copied (Ultimate ASI Loader).
 exit /b

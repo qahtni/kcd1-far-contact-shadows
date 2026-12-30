@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.3 (2026-12-31)
+- Windows installer: when the loader's license text or the uninstaller in the game folder is a link to a file elsewhere, the link is replaced and the other file stays as it is.
+- Windows installer: a `version.dll` or `dinput8.dll` that is a link to a missing file is replaced. Before, the link stayed and the mod could fail to load.
+
 ## 2.1.2 (2026-12-30)
 - Fixed: on a Mac (CrossOver with D3DMetal) the plugin did not find the graphics device, so only the simpler shadows of version 1.2 ran there.
 - Fixed: on a Mac `LightShadows = 1` (contact shadows for torches and other lights, experimental) did nothing.

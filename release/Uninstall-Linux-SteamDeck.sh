@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Far Contact Shadows 2.1.2 - uninstaller for Steam Deck / Linux (Proton).
+# Far Contact Shadows 2.1.3 - uninstaller for Steam Deck / Linux (Proton).
 #   bash FarContactShadows-Uninstall.sh [game folder]
 # Works from the game folder (the installer leaves a copy there as FarContactShadows-Uninstall.sh),
 # from Mods/FarContactShadows, or from the extracted archive anywhere else (it then finds the game
@@ -23,7 +23,7 @@ die() { echo; echo "ERROR: $*"; exit 1; }
 @COMMON_SH@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "Far Contact Shadows 2.1.2 - uninstall"
+echo "Far Contact Shadows 2.1.3 - uninstall"
 # the copy in the game folder is for that folder only: without KingdomCome.exe there it must not go on to another copy of the game
 [ $# = 0 ] && [ "$(basename "$0")" = FarContactShadows-Uninstall.sh ] && set -- "$SELF"
 pick_game "$@"

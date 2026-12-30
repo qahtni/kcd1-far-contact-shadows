@@ -1,4 +1,4 @@
-FAR CONTACT SHADOWS 2.1.2
+FAR CONTACT SHADOWS 2.1.3
 Expanded Screen Space Shadows
 Kingdom Come: Deliverance (1.9.8)
 Author: mrtaxerman
@@ -118,6 +118,12 @@ GOOD TO KNOW
   mod.
 
 CHANGES
+2.1.3
+- Windows installer: when the loader's license text or the uninstaller in the
+  game folder is a link to a file elsewhere, the link is replaced and the
+  other file stays as it is.
+- Windows installer: a version.dll or dinput8.dll that is a link to a missing
+  file is replaced. Before, the link stayed and the mod could fail to load.
 2.1.2
 - Fixed: on a Mac (CrossOver with D3DMetal) only the simpler shadows of
   version 1.2 ran, and LightShadows = 1 did nothing.
