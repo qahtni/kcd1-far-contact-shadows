@@ -5,7 +5,7 @@
 # Ultimate-ASI-Loader-NoPDB_x64.zip and LICENSE (https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/tag/v10.0.2).
 # usage: FXC=fxc_lite.exe UAL_DLL=dinput8.dll UAL_LICENSE=LICENSE ./build.sh /path/to/KingdomComeDeliverance [BUILD_DIR]   (default: ./build)
 set -euo pipefail
-VERSION=2.1.1
+VERSION=2.1.2
 GAME=${1:?usage: ./build.sh /path/to/KingdomComeDeliverance [BUILD_DIR]}
 HERE=$(cd "$(dirname "$0")" && pwd)
 B=${2:-$HERE/build}
@@ -44,7 +44,7 @@ GI=0 "$HERE/src/build_plugin.sh" > /dev/null
 # 4. The release archive.
 "$HERE/release/build_release.sh" "$B" "$VERSION" "${UAL_DLL:?dinput8.dll of Ultimate ASI Loader v10.0.2}" "${UAL_LICENSE:?its LICENSE file}"
 
-# Compare with the 2.1.1 build (game 1.9.8, Steam build 22623230).
+# Compare with the 2.1.2 build (game 1.9.8, Steam build 22623230).
 check() {
     local got; got=$(sha256sum "$2" | cut -d' ' -f1)
     if [ "$got" = "$3" ]; then echo "  $1: matches release $VERSION"; else echo "  $1: differs from release $VERSION ($got)"; fi

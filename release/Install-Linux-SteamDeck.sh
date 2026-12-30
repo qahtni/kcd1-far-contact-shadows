@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Far Contact Shadows 2.1.1 - installer for Steam Deck / Linux (Proton).
+# Far Contact Shadows 2.1.2 - installer for Steam Deck / Linux (Proton).
 #   bash Install-Linux-SteamDeck.sh [game folder]
 # Run it from the extracted archive, wherever that is (Downloads, Mods/FarContactShadows, ...).
 # It finds the game itself: in the folder around it (Mods/<mod>), else in every Steam library
@@ -33,7 +33,7 @@ die() { echo; echo "ERROR: $*"; echo "Nothing more was changed."; exit 1; }
 @COMMON_SH@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "Far Contact Shadows 2.1.1 - install"
+echo "Far Contact Shadows 2.1.2 - install"
 pick_game "$@"
 [ "$SELF" != "$GAME" ] || die "Extract the archive into a folder of its own (for example Downloads), not into the game folder itself."
 pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
@@ -61,9 +61,9 @@ else
     echo "Mod files: Mods/$(basename "$MODDIR") (installed by Vortex)."
   else
     [ -n "$MODDIR" ] || MODDIR=$MODS/FarContactShadows
-    mkdir -p "$MODDIR/Data" && cp -f "$SELF/Data/FarContactShadows.pak" "$MODDIR/Data/" || die "Could not copy the mod to $MODDIR."
+    mkdir -p "$MODDIR/Data" && cp --remove-destination "$SELF/Data/FarContactShadows.pak" "$MODDIR/Data/" || die "Could not copy the mod to $MODDIR."
     if [ ! -e "$MODDIR/mod.manifest" ] || grep -qi 'Far Contact Shadows' "$MODDIR/mod.manifest"; then   # else several mods in one folder: these two belong to another one
-      cp -f "$SELF/mod.manifest" "$SELF/README.txt" "$MODDIR/" || die "Could not copy the mod to $MODDIR."
+      cp --remove-destination "$SELF/mod.manifest" "$SELF/README.txt" "$MODDIR/" || die "Could not copy the mod to $MODDIR."
     fi
     echo "Mod files: copied to Mods/$(basename "$MODDIR")."
   fi
@@ -83,15 +83,15 @@ else
 fi
 
 # 3. The plugin and its loader
-cp -f "$SELF/install/KCDFarContactShadows.asi" "$B/" || die "Could not copy the plugin to $B."
+cp --remove-destination "$SELF/install/KCDFarContactShadows.asi" "$B/" || die "Could not copy the plugin to $B."
 rm -f "$B/KCDFarContactShadows.log"
 echo "Plugin: $BN/KCDFarContactShadows.asi copied."
 if [ -e "$B/version.dll" ] && [ "$(sha "$B/version.dll")" != "$UAL_SHA" ]; then
   echo "Loader: $BN/version.dll is already there and is a different file. Left alone."
   echo "        If it is an ASI loader, the mod loads through it. Check $BN/KCDFarContactShadows.log after a start."
 else
-  cp -f "$SELF/install/version.dll" "$B/version.dll" || die "Could not copy version.dll to $B."
-  cp -f "$SELF/install/Ultimate-ASI-Loader-LICENSE.txt" "$B/" 2>/dev/null
+  cp --remove-destination "$SELF/install/version.dll" "$B/version.dll" || die "Could not copy version.dll to $B."
+  cp --remove-destination "$SELF/install/Ultimate-ASI-Loader-LICENSE.txt" "$B/" 2>/dev/null
   echo "Loader: $BN/version.dll copied (Ultimate ASI Loader)."
 fi
 
@@ -159,7 +159,7 @@ if [ $LO = 0 ]; then
   echo "  Heroic/Lutris: in the game's settings add the environment variable WINEDLLOVERRIDES with the value version=n,b"
 fi
 
-cp -f "$SELF/Uninstall-Linux-SteamDeck.sh" "$GAME/FarContactShadows-Uninstall.sh" &&
+cp --remove-destination "$SELF/Uninstall-Linux-SteamDeck.sh" "$GAME/FarContactShadows-Uninstall.sh" &&
   echo "Uninstaller copied to the game folder: FarContactShadows-Uninstall.sh"
 echo
 echo "Done. Start the game; the first start builds the new shadow shader once."

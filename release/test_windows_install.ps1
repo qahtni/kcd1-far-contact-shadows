@@ -68,6 +68,15 @@ try {
   Push-Location $g; Run '.\FarContactShadows-Uninstall.bat'; Pop-Location; Check '  and uninstalled again' ($RC -eq 0 -and -not (Test-Path "$g\Bin\Win64\$asi") -and -not (Test-Path "$g\Bin\Win64\version.dll") -and (Test-Path "$g\Bin\Win64\dinput8.dll"))
   $g = "$T\same"; Game $g; $o = [IO.File]::ReadAllBytes("$Pkg\install\version.dll"); $o[5000] = $o[5000] -bxor 1; [IO.File]::WriteAllBytes("$g\Bin\Win64\version.dll", $o); Run $In $g
   Check 'another loader of the same size: left alone' ($RC -eq 0 -and [IO.File]::ReadAllBytes("$g\Bin\Win64\version.dll")[5000] -eq $o[5000])
+  $g = "$T\own"; Game $g; Run $In $g; Remove-Item "$g\Bin\Win64\KingdomCome.exe"; Run "$g\FarContactShadows-Uninstall.bat"
+  Check "game gone from the uninstaller's own folder: it searches no other copy" ($RC -eq 1 -and $Out -match 'No Kingdom Come' -and (Test-Path "$g\Bin\Win64\$asi"))
+  $g = "$T\hard"; Game $g; New-Item -ItemType Directory "$g\store", "$g\Mods\FarContactShadows\Data" | Out-Null; 'a', 'b' | ForEach-Object { Set-Content "$g\store\$_" mine }
+  New-Item -ItemType HardLink -Path "$g\Bin\Win64\$asi" -Value "$g\store\a" | Out-Null; New-Item -ItemType HardLink -Path "$g\Mods\FarContactShadows\Data\FarContactShadows.pak" -Value "$g\store\b" | Out-Null; Run $In $g
+  Check 'links to files elsewhere are replaced, not written through' ($RC -eq 0 -and (Get-Content "$g\store\a") -eq 'mine' -and (Get-Content "$g\store\b") -eq 'mine' -and (Size "$g\Bin\Win64\$asi") -eq (Size "$Pkg\install\$asi") -and (Size "$g\Mods\FarContactShadows\Data\FarContactShadows.pak") -eq (Size "$Pkg\Data\FarContactShadows.pak"))
+  $g = "$T\olock"; Game $g; New-Item -ItemType Directory "$g\Mods" | Out-Null; Set-Content "$g\Mods\mod_order.txt" "A`r`nB"; $lock = [IO.File]::Open("$g\Mods\mod_order.txt", 'Open', 'Read', 'Delete'); Run $In $g; $r1 = $RC; $lock.Close()
+  Check 'mod_order.txt cannot be read: the installer stops, the list stays' ($r1 -eq 1 -and ((Get-Content "$g\Mods\mod_order.txt") -join ',') -eq 'A,B')
+  Run $In $g; $lock = [IO.File]::Open("$g\Mods\mod_order.txt", 'Open', 'Read', 'Delete'); Run "$Pkg\Uninstall-Windows.bat" $g; $lock.Close()
+  Check '  and the uninstaller leaves it, too' ($Out -match 'could not be read' -and ((Get-Content "$g\Mods\mod_order.txt") -join ',') -eq 'A,B,FarContactShadows')
   $g = "$T\inmods"; Game $g; New-Item -ItemType Directory "$g\Mods" | Out-Null; Copy-Item -Recurse $Pkg "$g\Mods\FCS"; Set-Content "$g\Mods\mod_order.txt" "FCS`r`nB"; Run "$g\Mods\FCS\Install-Windows.bat"; Run "$g\Mods\FCS\Uninstall-Windows.bat"; Start-Sleep 1
   Check 'installed and removed from inside Mods: folder gone' (-not (Test-Path "$g\Mods\FCS") -and (Get-Content "$g\Mods\mod_order.txt") -eq 'B')
   $g = "$T\unk"; Game $g 'Bin\SomethingNew'; Run $In $g; Check 'unknown folder name' ($RC -eq 0 -and (Test-Path "$g\Bin\SomethingNew\$asi"))

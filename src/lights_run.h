@@ -74,13 +74,30 @@ static HRESULT STDMETHODCALLTYPE hook_ccs(ID3D11Device *dev, const void *code, S
     } else { static int full; if (!full++) LOG(log_s("light shadows: no room for more lighting shaders")); }
     LeaveCriticalSection(&g_lcs); return hr;
 }
+/* D3DMetal on a Mac: its function tables lie in memory of macOS and cannot be changed. There the engine's own call is taken, the one place where it creates compute shaders:
+ * mov [rsp+20h],rax ; mov r10,[rcx] ; call [r10+90h]. The call becomes one to ours of the same length (7 bytes, one 8-byte write), so a thread inside it comes back to whole code */
+static HRESULT STDMETHODCALLTYPE ccs_plain(ID3D11Device *dev, const void *code, SIZE_T len, ID3D11ClassLinkage *l, ID3D11ComputeShader **out) { return dev->lpVtbl->CreateComputeShader(dev, code, len, l, out); }
+static int engine_hook(void *mine)
+{
+    static const BYTE CALL[15] = { 0x48,0x89,0x44,0x24,0x20, 0x4c,0x8b,0x11, 0x41,0xff,0x92,0x90,0,0,0 };
+    BYTE *at = NULL, *tr, now[8] = { 0x11, 0x66,0x90, 0xe8 }; int hits = 0; SIZE_T i; DWORD old; INT32 rel; LONG64 was, v;
+    for (i = 0; i + sizeof CALL <= g_text_len; i++) if (g_text[i] == 0x48 && same(g_text + i, CALL, sizeof CALL)) { at = g_text + i; hits++; }
+    if (hits != 1) { LOG(log_s("light shadows: the engine's call was found "); log_u((ULONGLONG)hits); log_s(" times (need 1)")); return 0; }
+    if (!page_ready(at) || !(tr = alloc_near(at))) return 0;
+    memcpy(tr, JMP_ABS, 6); memcpy(tr + 6, &mine, 8); if (!VirtualProtect(tr, 4096, PAGE_EXECUTE_READ, &old)) return 0;
+    rel = (INT32)(tr - (at + sizeof CALL)); memcpy(now + 4, &rel, 4); memcpy(&was, CALL + 7, 8); memcpy(&v, now, 8);
+    if (!VirtualProtect(at, sizeof CALL, PAGE_EXECUTE_READWRITE, &old)) return 0;   /* and it stays writable, as in detour() */
+    g_ccs = ccs_plain; if (InterlockedCompareExchange64((volatile LONG64 *)(void *)(at + 7), v, was) != was) return 0;
+    FlushInstructionCache(GetCurrentProcess(), at, sizeof CALL);
+    LOG(log_s("light shadows: the engine's call at +"); log_x((ULONG_PTR)(at - g_base)); log_s(" is used, the function table cannot be changed")); return 1;
+}
 static void lights_install(void)
 {
     ID3D11Device *d; ID3D11DeviceContext *c; HRESULT hr; void **slot, *mine = (void *)hook_ccs; int done;
     InitializeCriticalSection(&g_lcs);
     if (!device_of_own(&d, &c, &hr)) { if (hr) LOG(log_s("light shadows: no test device "); log_x((ULONG_PTR)(DWORD)hr)); else LOG(log_s("light shadows: no d3d11.dll")); return; }
     slot = (void **)&d->lpVtbl->CreateComputeShader;
-    done = table_hook(slot, mine, (void **)&g_ccs);
-    if (done) LOG(log_s("light shadows: waiting for the game's lighting shaders")); else { g_ccs = NULL; LOG(log_s("light shadows: the function table cannot be changed")); }
+    done = table_hook(slot, mine, (void **)&g_ccs) || engine_hook(mine);
+    if (done) LOG(log_s("light shadows: waiting for the game's lighting shaders")); else { g_ccs = NULL; LOG(log_s("light shadows: cannot install")); }
     ID3D11DeviceContext_Release(c); ID3D11Device_Release(d);
 }

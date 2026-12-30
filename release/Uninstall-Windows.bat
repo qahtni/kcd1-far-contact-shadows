@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Far Contact Shadows 2.1.1 - uninstaller for Windows (Steam, GOG, Epic, Xbox app).
+rem Far Contact Shadows 2.1.2 - uninstaller for Windows (Steam, GOG, Epic, Xbox app).
 rem Works from the game folder (the installer leaves a copy there as FarContactShadows-Uninstall.bat),
 rem from Mods\FarContactShadows, or from the extracted archive anywhere else (it then finds the game
 rem the same way the installer does; or drag the game folder onto this file).
@@ -22,7 +22,9 @@ set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
 set "SELFDEL="
 set "LEFT="
-echo Far Contact Shadows 2.1.1 - uninstall
+echo Far Contact Shadows 2.1.2 - uninstall
+rem The copy in the game folder is for that folder only: without KingdomCome.exe there it must not go on to another copy of the game.
+if not defined ARG if /i "%~n0"=="FarContactShadows-Uninstall" set "ARG=%SELF%"
 call :findgame
 if not defined GAME if not defined ARG call :askgame
 if not defined GAME goto :nogame
@@ -118,6 +120,7 @@ exit /b
 echo Deleted "Mods\%N%".
 :order
 if not exist "%MODS%\mod_order.txt" exit /b
+type "%MODS%\mod_order.txt" >nul 2>nul || (echo mod_order.txt: could not be read. Remove the line "%N%" yourself.& exit /b)
 > "%MODS%\mod_order.txt.fcs-tmp" (for /f "usebackq eol=| delims=" %%L in ("%MODS%\mod_order.txt") do if /i not "%%L"=="%N%" echo.%%L)
 move /y "%MODS%\mod_order.txt.fcs-tmp" "%MODS%\mod_order.txt" >nul && echo mod_order.txt: removed "%N%".
 exit /b

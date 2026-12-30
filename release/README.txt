@@ -1,4 +1,4 @@
-FAR CONTACT SHADOWS 2.1.1
+FAR CONTACT SHADOWS 2.1.2
 Expanded Screen Space Shadows
 Kingdom Come: Deliverance (1.9.8)
 Author: mrtaxerman
@@ -118,6 +118,13 @@ GOOD TO KNOW
   mod.
 
 CHANGES
+2.1.2
+- Fixed: on a Mac (CrossOver with D3DMetal) only the simpler shadows of
+  version 1.2 ran, and LightShadows = 1 did nothing.
+- Uninstallers: the copy in the game folder only works on that folder. On
+  Linux, Steam's settings stay when another Steam copy of the game needs them.
+- Windows: a mod_order.txt that cannot be read is left alone.
+- Installers: links to files elsewhere are replaced, not written through.
 2.1.1
 - Fixed: Reset on the graphics settings page now also resets the Contact
   Shadows row.

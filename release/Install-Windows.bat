@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Far Contact Shadows 2.1.1 - installer for Windows (Steam, GOG, Epic, Xbox app).
+rem Far Contact Shadows 2.1.2 - installer for Windows (Steam, GOG, Epic, Xbox app).
 rem Double-click it in the extracted archive, wherever that is (Downloads, Mods\FarContactShadows, ...).
 rem It finds the game itself: in the folder around it (Mods\<mod>), else in every Steam library, else
 rem where GOG, Epic or the Xbox app installed it. If it finds nothing it asks. To pick a folder
@@ -26,7 +26,7 @@ set "SELF=%~dp0"
 set "SELF=%SELF:~0,-1%"
 set "ARG=%~1"
 set "COPIED="
-echo Far Contact Shadows 2.1.1 - install
+echo Far Contact Shadows 2.1.2 - install
 call :findgame
 if not defined GAME if not defined ARG call :askgame
 if not defined GAME goto :nogame
@@ -59,9 +59,12 @@ rem "<" because findstr cannot open a file in a folder with letters like u-umlau
 if defined MODDIR for %%V in ("%MODS%\vortex.deployment*.json") do findstr /i /l /c:"FarContactShadows.pak" < "%%~fV" >nul && goto :modready
 if not defined MODDIR set "MODDIR=%MODS%\FarContactShadows"
 if not exist "%MODDIR%\Data" mkdir "%MODDIR%\Data" 2>nul
+rem deleted first, here and below: a link to a file elsewhere (mod managers) is replaced, not written through
+del /f /q "%MODDIR%\Data\FarContactShadows.pak" 2>nul
 copy /y "%SELF%\Data\FarContactShadows.pak" "%MODDIR%\Data\FarContactShadows.pak" >nul || goto :copyfail
 rem several mods in one folder: its mod.manifest and README belong to another one
 if exist "%MODDIR%\mod.manifest" (find /i "Far Contact Shadows" < "%MODDIR%\mod.manifest" >nul || goto :modcopied)
+del /f /q "%MODDIR%\mod.manifest" "%MODDIR%\README.txt" 2>nul
 copy /y "%SELF%\mod.manifest" "%MODDIR%\mod.manifest" >nul || goto :copyfail
 copy /y "%SELF%\README.txt" "%MODDIR%\README.txt" >nul
 :modcopied
@@ -73,6 +76,7 @@ if defined COPIED (echo Mod files: copied to "Mods\%NAME%".) else echo Mod files
 rem 2. mod_order.txt (when it exists, the game loads only the mods listed in it)
 set "MO=%MODS%\mod_order.txt"
 if not exist "%MO%" (echo mod_order.txt: not present, nothing to add.& goto :plugin)
+type "%MO%" >nul 2>nul || (set "ERR=Could not read Mods\mod_order.txt. Close programs that have it open, then run this again." & goto :fail)
 set "LISTED="
 for /f "usebackq eol=| delims=" %%L in ("%MO%") do if /i "%%L"=="%NAME%" set "LISTED=1"
 if defined LISTED (echo mod_order.txt: already lists the mod.& goto :plugin)
@@ -83,6 +87,7 @@ echo mod_order.txt: added "%NAME%".
 
 rem 3. The plugin and its loader
 :plugin
+del /f /q "%B%\KCDFarContactShadows.asi" 2>nul
 copy /y /b "%SELF%\install\KCDFarContactShadows.asi" "%B%\KCDFarContactShadows.asi" >nul || goto :copyfail
 del /q "%B%\KCDFarContactShadows.log" 2>nul
 echo Plugin: "%BN%\KCDFarContactShadows.asi" copied.

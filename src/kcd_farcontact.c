@@ -1,4 +1,4 @@
-/* KCDFarContactShadows 2.1.1 - plugin (ASI) for Kingdom Come: Deliverance (KCD1), any store version.
+/* KCDFarContactShadows 2.1.2 - plugin (ASI) for Kingdom Come: Deliverance (KCD1), any store version.
  *
  * The mod's sun shadow shader is the file Shaders/HWScripts/CryFX/ShadowMaskGen.cfx in Mods/.../FarContactShadows.pak. The game
  * compiles shader source only when it has no compiled version, and Engine/shadercache.pak holds compiled stock versions of the two
@@ -36,9 +36,9 @@
 #include <d3d11.h>
 
 #ifdef FCS_GI_TEST   /* test build only: torch shadows together with the voxel GI mod, own switch LightShadowsVoxelGI */
-#define TITLE "KCDFarContactShadows 2.1.1 TEST (torches with voxel GI)"
+#define TITLE "KCDFarContactShadows 2.1.2 TEST (torches with voxel GI)"
 #else
-#define TITLE "KCDFarContactShadows 2.1.1"
+#define TITLE "KCDFarContactShadows 2.1.2"
 #endif
 
 /* ---- common work of my KCD1 plugins (~/repos/kcd1-shared) ---- */

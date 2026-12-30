@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Far Contact Shadows 2.1.1 - uninstaller for Steam Deck / Linux (Proton).
+# Far Contact Shadows 2.1.2 - uninstaller for Steam Deck / Linux (Proton).
 #   bash FarContactShadows-Uninstall.sh [game folder]
 # Works from the game folder (the installer leaves a copy there as FarContactShadows-Uninstall.sh),
 # from Mods/FarContactShadows, or from the extracted archive anywhere else (it then finds the game
@@ -23,7 +23,9 @@ die() { echo; echo "ERROR: $*"; exit 1; }
 @COMMON_SH@
 
 SELF=$(cd "$(dirname "$0")" && pwd -P)
-echo "Far Contact Shadows 2.1.1 - uninstall"
+echo "Far Contact Shadows 2.1.2 - uninstall"
+# the copy in the game folder is for that folder only: without KingdomCome.exe there it must not go on to another copy of the game
+[ $# = 0 ] && [ "$(basename "$0")" = FarContactShadows-Uninstall.sh ] && set -- "$SELF"
 pick_game "$@"
 pgrep -f '[K]ingdomCome\.exe' >/dev/null && die "The game is running. Close it first."
 
@@ -49,7 +51,7 @@ if [ ! -e "$B/version.dll" ]; then
   echo "Loader: no version.dll there."; LOADER_GONE=1
 elif [ "$(sha "$B/version.dll")" != "$UAL_SHA" ]; then
   echo "Loader: $BN/version.dll is not the file this mod installs. Left alone."
-elif [ -n "$({ find -L "$B" -maxdepth 1 -iname '*.asi'; find -L "$B/scripts" "$B/plugins" "$B/update" -iname '*.asi'; } 2>/dev/null | head -n 1)" ]; then   # the loader also looks in every folder inside those three
+elif other_asi; then
   echo "Loader: another .asi plugin is still in $BN. version.dll left in place for it."
 else
   rm -f "$B/version.dll" "$B/Ultimate-ASI-Loader-LICENSE.txt"
@@ -86,6 +88,12 @@ for pak in "$MODS"/*/Data/FarContactShadows.pak; do
 done
 
 # 4. Proton prefix line and launch option
+if [ $LOADER_GONE = 1 ] && is_steam_game && other_steam_copy; then
+  echo "Steam: not changed, another Steam copy of the game still needs the setting."; LOADER_GONE=0
+elif [ $LOADER_GONE = 1 ] && is_steam_game && [ -n "$(lost_steam_copy)" ]; then
+  echo "Steam: not changed. Steam also has the game in $(lost_steam_copy | head -n 1), a drive that is not connected now,"
+  echo "and a copy there may still need the setting. Left there it does nothing without the loader."; LOADER_GONE=0
+fi
 if [ $LOADER_GONE = 1 ] && is_steam_game; then
   prefix_remove
   mapfile -t cfgs < <(user_configs)

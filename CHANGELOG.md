@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.2 (2026-12-30)
+- Fixed: on a Mac (CrossOver with D3DMetal) the plugin did not find the graphics device, so only the simpler shadows of version 1.2 ran there.
+- Fixed: on a Mac `LightShadows = 1` (contact shadows for torches and other lights, experimental) did nothing.
+- Uninstallers: the copy in the game folder only works on that folder, never on another copy of the game. On Linux, Steam's settings stay when another Steam copy of the game still needs them, also one on a drive that is not connected, and the loader stays for plugins in a folder such as `Scripts`.
+- Windows: when `mod_order.txt` cannot be read, it is left alone instead of being emptied.
+- Installers: when a file of the mod in the game folder is a link to a file elsewhere (some mod managers do that), the link is replaced and the other file stays as it is. Not yet covered on Windows: the loader's license text and the copy of the uninstaller.
+
 ## 2.1.1 (2026-12-30)
 - Fixed: Reset on the graphics settings page now also resets the Contact Shadows row (to Quality).
 - Fixed: the row was missing when another mod had added rows to the same page first.
